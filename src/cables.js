@@ -254,21 +254,12 @@ Simu.Cables._onClickLienzo_ = function (evento) {
       linea.setAttribute("x2", centro.x);
       linea.setAttribute("y2", centro.y);
       linea.removeAttribute("stroke-dasharray");
-      const nuevoCable = {
-        color: Simu.Cables._estadoDibujo.color,
-        pinA: {
-          componente: Simu.Cables._estadoDibujo.componente,
-          pinKey: Simu.Cables._estadoDibujo.pinKey,
-        },
-        pinB: { componente: pin.componente, pinKey: pin.pinKey },
-        linea,
-      };
-      Simu.Cables._cables.push(nuevoCable);
-      linea.setAttribute("pointer-events", "stroke");
-      linea.addEventListener("click", (e) => {
-        if (Simu.Cables._estadoDibujo !== null) return;
-        Simu.Cables._seleccionarCable_(nuevoCable, e);
-      });
+      Simu.Cables.CrearCableEntre_Y_Con_({
+        componente: Simu.Cables._estadoDibujo.componente,
+        pinKey: Simu.Cables._estadoDibujo.pinKey,
+      }, {
+        componente: pin.componente, pinKey: pin.pinKey
+      }, linea, Simu.Cables._estadoDibujo.color);
       Simu.Cables._estadoDibujo = null;
     } else if (!pin) {
       Simu.Cables._overlay.removeChild(Simu.Cables._estadoDibujo.linea);
@@ -277,6 +268,58 @@ Simu.Cables._onClickLienzo_ = function (evento) {
   }
 };
 
+Simu.Cables.CrearCableEntre_Y_ = function(pinA, pinB) {
+  Mila.Contrato({
+    Propósito: "Crear un nuevo cable entre los dos pines dados.",
+    Parámetros: [
+      [pinA, Mila.Tipo.RegistroCon_({
+        componente: Mila.Tipo.Componente,
+        pinKey: Mila.Tipo.Texto
+      })],
+      [pinB, Mila.Tipo.RegistroCon_({
+        componente: Mila.Tipo.Componente,
+        pinKey: Mila.Tipo.Texto
+      })]
+    ]
+  });
+  const centroA = Simu.Cables._centroPinEnSvg_(pinA.componente, pinA.pinKey);
+  const centroB = Simu.Cables._centroPinEnSvg_(pinB.componente, pinB.pinKey);
+  const color = "#e74c3c";
+  const linea = Simu.Cables._crearLinea_(
+    centroA.x,
+    centroA.y,
+    centroB.x,
+    centroB.y,
+    color,
+    false,
+  );
+  Simu.Cables.CrearCableEntre_Y_Con_(pinA, pinB, linea, color);
+};
+
+Simu.Cables.CrearCableEntre_Y_Con_ = function(pinA, pinB, linea, color) {
+  Mila.Contrato({
+    Propósito: "Crear un nuevo cable entre los dos pines dados usando la línea dada y con el color dado.",
+    Parámetros: [
+      [pinA, Mila.Tipo.RegistroCon_({
+        componente: Mila.Tipo.Componente,
+        pinKey: Mila.Tipo.Texto
+      })],
+      [pinB, Mila.Tipo.RegistroCon_({
+        componente: Mila.Tipo.Componente,
+        pinKey: Mila.Tipo.Texto
+      })],
+      [linea], // nodo html con tag 'line',
+      [color, Mila.Tipo.Texto]
+    ]
+  });
+  const nuevoCable = {color, pinA, pinB, linea};
+  Simu.Cables._cables.push(nuevoCable);
+  linea.setAttribute("pointer-events", "stroke");
+  linea.addEventListener("click", (e) => {
+    if (Simu.Cables._estadoDibujo !== null) return;
+    Simu.Cables._seleccionarCable_(nuevoCable, e);
+  });
+};
 
 Simu.Cables._onMouseMoveLienzo_ = function (evento) {
   if (Simu.Cables._estadoDibujo === null) return;
@@ -517,4 +560,77 @@ Simu.Cables.conexionesPlaca_ = function(placa) {
     )),
     []
   );
+};
+
+Simu.Cables.ConectarAutomáticamente = function() {
+  Mila.Contrato({
+    Propósito: "Conecta todos los módulos automáticamente",
+  });
+
+  const placa = Simu.Diseño.placaEnEscenario();
+  const Elector = function(opciones) {
+    this.i = -1;
+    this.opciones = opciones;
+  };
+  Elector.prototype.dameUno = function() {
+    this.i ++;
+    return `pin_${this.opciones[this.i % this.opciones.length]}`;
+  };
+  const pines5v = new Elector(['5v']);
+  const pinesGnd = new Elector(['Gnd0','Gnd1','Gnd2']);
+  const pinesDigitales = new Elector([/*0,1,*/2,3,4,5,6,7,8,9,10,11,12,13]);
+  const pinesAnalógicos = new Elector(['A0','A1','A2','A3','A4','A5']);
+
+  Simu.Diseño.componentes.ConCadaParClaveValor(function(clave, valor) {
+    if (valor.defineLaClave_('componente')) {
+      const componente = valor.componente;
+      let pines = [];
+      if (componente.esUnLed()) {
+        pines = [
+          ['pin_positivo', pinesDigitales.dameUno()],
+          ['pin_negativo', pinesGnd.dameUno()],
+        ];
+      } else if (componente.esUnBuzzer()) {
+        pines = [
+          ['pin_positivo', pinesDigitales.dameUno()],
+          ['pin_negativo', pinesGnd.dameUno()],
+        ];
+      } else if (componente.esUnaMatrizDeLeds()) {
+        pines = [
+          ['pin_VCC', pines5v.dameUno()],
+          ['pin_GND', pinesGnd.dameUno()],
+          ['pin_DIN', pinesDigitales.dameUno()],
+          ['pin_CS', pinesDigitales.dameUno()],
+          ['pin_CLK', pinesDigitales.dameUno()]
+        ];
+      } else if (componente.esUnServo()) {
+        pines = [
+          ['pin_positivo', pines5v.dameUno()],
+          ['pin_negativo', pinesGnd.dameUno()],
+          ['pin_dato', pinesDigitales.dameUno()]
+        ];
+      } else if (componente.esUnLdr()) {
+        pines = [
+          ['pin_VCC', pines5v.dameUno()],
+          ['pin_GND', pinesGnd.dameUno()],
+          ['pin_AO', pinesAnalógicos.dameUno()],
+          ['pin_DO', pinesDigitales.dameUno()]
+        ];
+      } else if (componente.esUnSonar()) {
+        pines = [
+          ['pin_VCC', pines5v.dameUno()],
+          ['pin_GND', pinesGnd.dameUno()],
+          ['pin_Echo', pinesDigitales.dameUno()],
+          ['pin_Trigger', pinesDigitales.dameUno()]
+        ];
+      }
+      pines.conCadaUno(function(parClavesPin) {
+        Simu.Cables.CrearCableEntre_Y_({
+          componente, pinKey:parClavesPin[0]
+        },{
+          componente:placa, pinKey:parClavesPin[1]
+        });
+      });
+    }
+  })
 };
