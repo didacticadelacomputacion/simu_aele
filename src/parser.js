@@ -7,6 +7,7 @@ const tt = Peque.Tokens.texto;
 const ts = Peque.Tokens.salto();
 
 const tid = Peque.Tokens.tokenIdentificador();
+const tidC = Peque.Tokens.tokenIdentificadorCompuesto();
 
 const o = Peque.Tokens.disyunción;
 const opt = Peque.Tokens.opcional;
@@ -33,6 +34,10 @@ Simu.Parser.configuración = {
   agrupadores: {
     COMANDO: "llavesConSalto",
     EXPRESIÓN: "paréntesis"
+  },
+  agrupadoresIdentificadores: {
+    // COMANDO: "corchetes",
+    EXPRESIÓN: "menorYMayor"
   },
   producciones: {
     EXPRESIÓN: Simu.Parser.produccionesPara_(Simu.Lenguaje.expresionesPrimitivas).concatenadaCon_([
@@ -127,7 +132,7 @@ Simu.Parser.configuración = {
           } else {
             if (Mila.Audio.notaDesdeTexto(textoCompleto).aTexto() == textoCompleto) {
               return Mila.AST.nuevoNodo({
-                tipoNodo: "LitaralNotaMusical",
+                tipoNodo: "LiteralNotaMusical",
                 campos: {valor: textoCompleto}
               });
             }
@@ -163,18 +168,18 @@ Simu.Parser.configuración = {
           textoOriginal
         });
       }),
-      P([tt("Repetir"),rec("EXPRESIÓN"),tg("COMANDO")],function(tokens, textoOriginal) {
+      P([tt("Repetir"),rec("EXPRESIÓN"),tt("veces"),tg("COMANDO")],function(tokens, textoOriginal) {
         return Mila.AST.nuevoNodo({
           tipoNodo: "RepeticiónSimple",
-          hijos: {cantidad:tokens[1], cuerpo:tokens[2].contenido()},
+          hijos: {cantidad:tokens[1], cuerpo:tokens[3].contenido()},
           textoOriginal
         });
       }),
-      P([o([tt("Mientras"),tt("Hasta")]),rec("EXPRESIÓN"),tg("COMANDO")],function(tokens, textoOriginal) {
+      P([tt("Repetir"),o([tt("mientras"),tt("hasta")]),tt("que"),rec("EXPRESIÓN"),tg("COMANDO")],function(tokens, textoOriginal) {
         return Mila.AST.nuevoNodo({
           tipoNodo: "RepeticiónCondicional",
-          campos: {clase: tokens[0].texto()},
-          hijos: {condición:tokens[1], cuerpo:tokens[2].contenido()},
+          campos: {clase: tokens[1].texto()},
+          hijos: {condición:tokens[3], cuerpo:tokens[4].contenido()},
           textoOriginal
         });
       }),
@@ -191,7 +196,7 @@ Simu.Parser.configuración = {
         });
       })
     ]),
-    DEFINICION: [
+    DEFINICION: Simu.Parser.produccionesPara_(Simu.Lenguaje.definicionesPrimitivas).concatenadaCon_([
       P([tt("Proyecto"),tid,tg("COMANDO"),opt(ts),tg("COMANDO")],function(tokens, textoOriginal) {
         let setup = tokens[2].contenido();
         let cuerpo = tokens[tokens.length-1].contenido();
@@ -218,14 +223,37 @@ Simu.Parser.configuración = {
           textoOriginal
         });
       }),
-      P([tt("Procedimiento"),tid,tg("COMANDO")],function(tokens, textoOriginal) {
+      P([tt("Procedimiento"),tidC,tg("COMANDO")],function(tokens, textoOriginal) {
+        let nombre = tokens[1];
+        let parámetros = Peque.Parser.identificadoresRecursivosDeIdentificadorCompuesto(nombre);
         return Mila.AST.nuevoNodo({
           tipoNodo: "DefiniciónProcedimiento",
-          hijos: {nombre:tokens[1], cuerpo:tokens[2].contenido()},
+          campos: {categoríaDefinición:"COMANDO"},
+          hijos: {nombre, parámetros, cuerpo:tokens[2].contenido()},
+          textoOriginal
+        });
+      }),
+      P([tt("Función"),tidC,tg("COMANDO"),tt("="),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
+        let nombre = tokens[1];
+        let parámetros = Peque.Parser.identificadoresRecursivosDeIdentificadorCompuesto(nombre);
+        return Mila.AST.nuevoNodo({
+          tipoNodo: "DefiniciónFunción",
+          campos: {categoríaDefinición:"EXPRESIÓN"},
+          hijos: {nombre, parámetros, cuerpo:tokens[2].contenido(), resultado:tokens[4]},
+          textoOriginal
+        });
+      }),
+      P([tt("Función"),tidC,tt("="),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
+        let nombre = tokens[1];
+        let parámetros = Peque.Parser.identificadoresRecursivosDeIdentificadorCompuesto(nombre);
+        return Mila.AST.nuevoNodo({
+          tipoNodo: "DefiniciónFunción",
+          campos: {categoríaDefinición:"EXPRESIÓN"},
+          hijos: {nombre, parámetros, cuerpo:[], resultado:tokens[3]},
           textoOriginal
         });
       })
-    ]
+    ])
   }
 };
 
@@ -286,37 +314,43 @@ const s = function(k) {
   return resultado;
 };
 
-Simu.Parser._cuerpoAJs = function(cuerpo) {
-  return `{\n${cuerpo.join('\n')}\n}\n`
+Simu.Parser._cuerpoAJs = function(cuerpo, nivel) {
+  return `{\n${cuerpo.join('\n')}\n${s(nivel)}}`
 };
 
 Simu.Parser.dataNodoAJs = {
   DefiniciónProyecto: function(nodo, hijos) {
     Simu.Parser.datos.nombreProyecto = hijos.nombre;
     Simu.Parser.datos.setup = hijos.setup.join("\n");
-    return `${s(nodo.nivel)}function ${hijos.nombre}() ${Simu.Parser._cuerpoAJs(hijos.cuerpo)}`;
+    return `${s(nodo.nivel)}function ${hijos.nombre}() ${Simu.Parser._cuerpoAJs(hijos.cuerpo, nodo.nivel)}`;
   },
   DefiniciónBoom: function(nodo, hijos) {
     Simu.Parser.datos.boom = hijos.cuerpo.join('\n');
     return '';
   },
   DefiniciónProcedimiento: function(nodo, hijos) {
-    return `${s(nodo.nivel)}function ${hijos.nombre}() ${Simu.Parser._cuerpoAJs(hijos.cuerpo)}`;
+    return `${s(nodo.nivel)}function ${hijos.nombre}(${hijos.parámetros.join(", ")}) ${Simu.Parser._cuerpoAJs(hijos.cuerpo, nodo.nivel)}`;
+  },
+  DefiniciónFunción: function(nodo, hijos) {
+    return `${s(nodo.nivel)}function ${hijos.nombre}(${hijos.parámetros.join(", ")}) ${Simu.Parser._cuerpoAJs(
+      hijos.cuerpo.concatenadaCon_(hijos.resultado), nodo.nivel
+    )}`;
   },
   AlternativaCondicionalSimple: function(nodo, hijos) {
-    return `${s(nodo.nivel)}if (${hijos.condición}) ${Simu.Parser._cuerpoAJs(hijos.ramaPositiva)}`;
+    return `${s(nodo.nivel)}if (${hijos.condición}) ${Simu.Parser._cuerpoAJs(hijos.ramaPositiva, nodo.nivel)}`;
   },
   AlternativaCondicionalCompuesta: function(nodo, hijos) {
-    return `${s(nodo.nivel)}if (${hijos.condición}) ${Simu.Parser._cuerpoAJs(hijos.ramaPositiva)} else ${Simu.Parser._cuerpoAJs(hijos.ramaNegativa)}`;
+    return `${s(nodo.nivel)}if (${hijos.condición}) ${Simu.Parser._cuerpoAJs(hijos.ramaPositiva, nodo.nivel)} else ${Simu.Parser._cuerpoAJs(hijos.ramaNegativa, nodo.nivel)}`;
   },
   RepeticiónSimple: function(nodo, hijos) {
-    return `${s(nodo.nivel)}for (let i=0; i<${hijos.cantidad}; i++) ${Simu.Parser._cuerpoAJs(hijos.cuerpo)}`;
+    return `${s(nodo.nivel)}for (var i=0; i<${hijos.cantidad}; i++) ${Simu.Parser._cuerpoAJs(hijos.cuerpo, nodo.nivel)}`;
   },
   RepeticiónCondicional: function(nodo, hijos) {
     return `${s(nodo.nivel)}while (${
       nodo.clase() == "Mientras" ? "" : "!"
-    }${hijos.condición}) ${Simu.Parser._cuerpoAJs(hijos.cuerpo)}`;
+    }${hijos.condición}) ${Simu.Parser._cuerpoAJs(hijos.cuerpo, nodo.nivel)}`;
   },
+  // TODO: Este debería eliminarlo porque es una invocación a un procedimiento que no está definido
   InvocaciónProcedimiento: function(nodo, hijos) {
     return `${s(nodo.nivel)}${Simu.Parser.identificadorVálido(nodo.identificador())}();\n`;
   },
@@ -329,7 +363,7 @@ Simu.Parser.dataNodoAJs = {
   LiteralTexto: function(nodo, hijos) {
     return `"${nodo.valor()}"`;
   },
-  LitaralNotaMusical: function(nodo, hijos) {
+  LiteralNotaMusical: function(nodo, hijos) {
     return `"${nodo.valor()}"`;
   },
   LiteralDibujo8x8: function(nodo, hijos) {
@@ -339,6 +373,9 @@ Simu.Parser.dataNodoAJs = {
     return `"${nodo.valor()}"`;
   },
   Identificador: function(nodo, hijos) {
+    return Simu.Parser.identificadorVálido(nodo.identificador());
+  },
+  IdentificadorCompuesto: function(nodo, hijos) {
     return Simu.Parser.identificadorVálido(nodo.identificador());
   },
   NegaciónLógica: function(nodo, hijos) {
@@ -353,10 +390,22 @@ Simu.Parser.dataNodoAJs = {
   OperaciónBinariaComparación: function(nodo, hijos) {
     return Simu.Parser.operaciónBinaria(nodo, hijos);
   },
+  Invocación: function(nodo, hijos) {
+    let códigoInvocación = `${hijos.nombre}(${nodo.parámetros().transformados(nombreParámetro =>
+      hijos[`argumento ${nombreParámetro}`]
+    ).join(",")})`;
+    return nodo.categoríaDefinición() == "COMANDO"
+      ? `${s(nodo.nivel)}${códigoInvocación};`
+      : códigoInvocación
+    ;
+  },
   Atómico: function(nodo, hijos) {
     // Asumo que es Texto
     if (nodo.token().clase != "Texto") { debugger; }
     return nodo.token().contenido;
+  },
+  Grupo: function(nodo, hijos) {
+    return nodo.contenido().join("");
   },
   Nodo: function(nodo, hijos) {
     debugger;
@@ -475,6 +524,14 @@ Simu.Parser.identificadorVálido = function(identificadorOriginal) {
   }
   Simu.Parser.identificadoresOriginales[nuevoIdentificador] = identificadorOriginal;
   return nuevoIdentificador;
+};
+
+for (let c in Simu.Lenguaje.definicionesPrimitivas) {
+  // En estos, la función aJs, en lugar de devolver el código Js, registra las configuraciones.
+  Simu.Parser.dataNodoAJs[c] = function(nodo, hijos) {
+    Simu.Lenguaje.definicionesPrimitivas[c].aJs(nodo, hijos);
+    return '';
+  }
 };
 
 for (let c in Simu.Lenguaje.comandosPrimitivos) {

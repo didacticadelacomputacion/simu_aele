@@ -27,12 +27,12 @@ Simu.IniciarSinCódigo = function() {
 
   Simu.textoInicial = "\
 Proyecto proyecto sin nombre {\n\
-  Si está oscuro 5 {\n\
-    Encender led 8\n\
+  Si está oscuro en 3 {\n\
+    Encender led en 2\n\
   } Si no {\n\
-    Apagar led 8\n\
+    Apagar led en 2\n\
   }\n\
-  Si es distancia 3 a 6\n\
+  Si es distancia 4 a 5\n\
     menor a 25 {\n\
     Dibujar\n\
       _ _ _ _ _ _ _ _\n\
@@ -56,7 +56,8 @@ Proyecto proyecto sin nombre {\n\
       _ _ _ _ _ _ _ _\n\
       en mi matriz led\n\
   }\n\
-}";
+}\n\n\
+Configurar matriz de leds mi matriz led con DIN en ( 6 ) CS en ( 7 ) CLK en ( 8 )";
  /* Simu.textoInicial = "\
 Proyecto proyecto sin nombre {\n\
 }";*/

@@ -40,6 +40,7 @@ Simu.Diseño.Reiniciar = function() {
   Mila.Contrato({
     Propósito: "Reiniciar el módulo de diseño de simu-aele."
   });
+  Simu.Diseño.componentesRegistradosEnEjecuciónActual = {};
   if (Simu.Diseño.modo == "PINES") {
     Simu.Diseño.ReiniciarValoresPines();
   } else {
@@ -90,6 +91,48 @@ Simu.Diseño.componentes = {
     clase:"SERVO", pin:10, tipoPata:'pata4',
     ubicación:Mila.Geometria.puntoEn__(600,800)
   }*/
+};
+
+Simu.Diseño.componentesRegistradosEnEjecuciónActual = {};
+
+Simu.Diseño.RegistrarComponente = function(componente) {
+  Mila.Contrato({
+    Propósito: "Registrar el componente dado en la ejecución actual.",
+    Parámetros: [
+      [componente, Mila.Tipo.RegistroCon_({
+        "componente":Mila.Tipo.Texto,
+        "nombre":Mila.Tipo.Texto
+        // Podría tener más campos, como por ejemplo, el mapa de pines.
+      })]
+    ]
+  });
+  const clase = componente.componente;
+  if (!(Simu.Diseño.componentesRegistradosEnEjecuciónActual.defineLaClave_(clase))) {
+    Simu.Diseño.componentesRegistradosEnEjecuciónActual[clase] = {};
+  }
+  const nombre = componente.nombre;
+  Simu.Diseño.componentesRegistradosEnEjecuciónActual[clase][nombre] = componente;
+};
+
+Simu.Diseño.componente_RegistradoConNombre_ = function(clase, nombre) {
+  Mila.Contrato({
+    Propósito: [
+      "Describir el componente de la clase dada registrado con el nombre dado (o Nada si no hay ningún componente de la clase dada registrado con el nombre dado)",
+      Mila.Tipo.O([Mila.Tipo.Componente, Mila.Tipo.Nada])
+    ],
+    Parámetros: [
+      [clase,Mila.Tipo.Texto],
+      [nombre,Mila.Tipo.Texto]
+    ]
+  });
+  return Simu.Diseño.componentesRegistradosEnEjecuciónActual.defineLaClave_(clase)
+    ? (
+      Simu.Diseño.componentesRegistradosEnEjecuciónActual[clase].defineLaClave_(nombre)
+      ? Simu.Diseño.componentesRegistradosEnEjecuciónActual[clase][nombre]
+      : Mila.Nada
+    )
+    : Mila.Nada
+  ;
 };
 
 Simu.Diseño.MoverCámara__ = function(x, y) {
@@ -157,7 +200,6 @@ Simu.Diseño.DibujarMódulos = function() {
   Simu.InterfazMódulos.Inicializar();
   Simu.Diseño.IniciarMonitoreoDeLuz_();
 };
-
 
 Simu.Diseño.IniciarMonitoreoDeLuz_ = function() {
   Mila.Contrato({
@@ -314,7 +356,7 @@ Simu.Diseño.lecturaAnalogica = function(pin) {
   // TODO
 };
 
-Simu.Diseño.distancia = function(echo, trigger) {
+Simu.Diseño.distanciaLite = function(echo, trigger) {
   Mila.Contrato({
     Propósito:[
       "Describir la distancia medida por el sonar del panel de diseño conectado a los pines dados.",
@@ -334,6 +376,35 @@ Simu.Diseño.distancia = function(echo, trigger) {
       return sonar.distanciaEnCm();
     }
     Simu.Diseño.BOOM(`No hay un sonar conectado a los pines ${echo} y ${trigger}.`);
+  }
+  return 0;
+};
+
+Simu.Diseño.distanciaConfig = function(nombre) {
+  Mila.Contrato({
+    Propósito:[
+      "Describir la distancia medida por el sonar de nombre dado.",
+      Mila.Tipo.Numero
+    ],
+    Parámetros: [
+      [nombre, Mila.Tipo.Texto]
+    ]
+  });
+  if (Simu.Diseño.modo == "MODULOS") {
+    const componente = Simu.Diseño.componente_RegistradoConNombre_("ULTRASONIC", nombre);
+    if (componente.esAlgo()) {
+      const echo = componente.pines.ECHO;
+      const trigger = componente.pines.TRIGGER;
+      const sonar = Simu.Diseño.componenteConectado_EnPines_('esUnSonar', {
+        [echo]: 'pin_Echo',
+        [trigger]: 'pin_Trigger'
+      });
+      if (sonar.esAlgo()) {
+        return sonar.distanciaEnCm();
+      }
+      return 250; // Ruido
+    }
+    Simu.Diseño.BOOM(`No hay un sonar registrado con el nombre ${nombre}.`);
   }
   return 0;
 };
@@ -513,21 +584,34 @@ Simu.Diseño.SetLed = function(pin, valor, intensidad) {
   }
 };
 
-Simu.Diseño.EncenderBuzzer = function(pin, nota) {
+Simu.Diseño.EncenderBuzzer = function(pin, intensidad, valor) {
   Mila.Contrato({
     Propósito:"Actualizar el panel de diseño para reflejar que un buzzer conectado al pin dado se encendió.",
     Parámetros: [
       [pin, Mila.Tipo.Texto],
-      [nota, Mila.Tipo.O([Mila.Tipo.Texto, Mila.Tipo.Numero])]
+      [intensidad, Mila.Tipo.Texto] // BINARIA, PORCENTAJE, HERTZ, RAW o NOTA
+      [valor, Mila.Tipo.O[Mila.Tipo.Texto, Mila.Tipo.Numero]],
     ]
   });
+  // TODO: Usar el campo 'intensidad' para definir correctamente qué sonido reproducir. Puede ser:
+    // BINARIA
+    // PORCENTAJE (0-100)
+    // HERTZ (30-65k)
+    // RAW (0-255)
+    // NOTA (una nota)
   if (Simu.Diseño.modo == "PINES") {
     Simu.Diseño.AsignarValorPin(pin, "HIGH");
     Mila.Pantalla._Redimensionar();
   } else if (Simu.Diseño.modo == "MODULOS") {
     const componente = Simu.Diseño.componenteConectado_EnPines_('esUnBuzzer', {[pin]: 'pin_positivo'});
     if (componente.esAlgo()) {
-       componente.TocarNota_(nota);
+      if (intensidad == "BINARIA" && valor == "LOW") {
+        Simu.Diseño.ApagarBuzzer(pin);
+      } else if (intensidad == "NOTA") {
+        componente.TocarNota_(valor);
+      } else { // COMPLETAR
+        componente.TocarNota_("Do");
+      }
     } else {
       Simu.Diseño.BOOM(`No hay un buzzer en el pin ${pin}.`);
     }
@@ -601,11 +685,20 @@ Simu.Diseño.matrizLedConNombre_ = function(nombre) {
       [nombre, Mila.Tipo.Texto]
     ]
   });
-  const datos = Object.values(Simu.Diseño.componentes).find(
-    d => d.clase == "LED_MATRIX" && d.nombre == nombre && d.componente
-  );
-  return datos ? datos.componente : Mila.Nada;
+  const componente = Simu.Diseño.componente_RegistradoConNombre_("LED_MATRIX", nombre);
+  if (componente.esAlgo()) {
+    const din = componente.pines.DIN;
+    const cs = componente.pines.CS;
+    const clk = componente.pines.CLK;
+    return Simu.Diseño.componenteConectado_EnPines_('esUnaMatrizDeLeds', {
+      [din]: 'pin_DIN',
+      [cs]: 'pin_CS',
+      [clk]: 'pin_CLK'
+    });
+  }
+  return Mila.Nada;
 };
+
 Simu.Diseño.AsignarValorPin = function(pin, valor) {
   Mila.Contrato({
     Propósito:"Actualizar el panel de diseño para reflejar que se asignó el valor dado en el pin dado.",

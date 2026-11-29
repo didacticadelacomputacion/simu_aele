@@ -22,6 +22,17 @@ Simu.Lenguaje.comoPin = function(nodo) {
   switch (nodo.tipoNodo) {
     case 'LiteralNúmero':
       return nodo;
+    case 'LiteralNotaMusical':
+      let valor = nodo.valor();
+      if (valor in Simu.Diseño.placaActual.pines) {
+        return Mila.AST.nuevoNodo({
+          tipoNodo: "LiteralTexto",
+          campos: {valor: valor},
+          textoOriginal: nodo.textoOriginal
+        });
+      }
+      // TODO: ver si es un valor
+      throw `Pin desconocido: ${valor}`;
     case 'Identificador':
       let nombre = nodo.identificador();
       if (nombre in Simu.Diseño.placaActual.pines) {
@@ -33,14 +44,76 @@ Simu.Lenguaje.comoPin = function(nodo) {
       }
       // TODO: ver si es un valor
       throw `Pin desconocido: ${nombre}`;
+    default:
+      return Mila.AST.nuevoNodo({
+        tipoNodo: "LiteralTexto",
+        campos: {valor: "?"},
+        textoOriginal: nodo.textoOriginal
+      });
   }
-  throw `Pin desconocido (${nodo.tipoNodo})`;
 };
 
 Simu.Lenguaje.tiempoAJs = function(cantidad, unidad) {
   let multiplicador = {ms:1,s:1000,mms:0.001}[unidad];
   let nCantidad = Number.parseFloat(cantidad);
   return isNaN(nCantidad) ? `${cantidad}*${multiplicador}` : nCantidad*multiplicador;
+};
+
+Simu.Lenguaje.definicionesPrimitivas = {
+  // En estos, la función aJs, en lugar de devolver el código Js, registra las configuraciones.
+  "SetupMatrizLed":{
+    p:P([tt("Configurar"),tt("matriz"),tt("de"),tt("leds"),tid,tt("con"),
+      tt("DIN"),tt("en"),rec("EXPRESIÓN"),
+      tt("CS"),tt("en"),rec("EXPRESIÓN"),
+      tt("CLK"),tt("en"),rec("EXPRESIÓN")
+    ],function(tokens, textoOriginal) {
+      return Mila.AST.nuevoNodo({
+        tipoNodo: "SetupMatrizLed",
+        hijos: {nombre:tokens[4],
+          pin_DIN:Simu.Lenguaje.comoPin(tokens[8]),
+          pin_CS:Simu.Lenguaje.comoPin(tokens[11]),
+          pin_CLK:Simu.Lenguaje.comoPin(tokens[14])
+        },
+        textoOriginal
+      });
+    }),
+    aJs:function(nodo, hijos) {
+      Simu.Diseño.RegistrarComponente({
+        componente:"LED_MATRIX",
+        nombre:Simu.Parser.identificadoresOriginales[hijos.nombre],
+        pines:{
+          DIN:hijos.pin_DIN,
+          CS:hijos.pin_CS,
+          CLK:hijos.pin_CLK
+        }
+      });
+    }
+  },
+  "SetupUltrasonic":{
+    p:P([tt("Configurar"),tt("sensor"),tt("de"),tt("ultrasonido"),tid,tt("con"),
+      tt("ECHO"),tt("en"),rec("EXPRESIÓN"),
+      tt("TRIGGER"),tt("en"),rec("EXPRESIÓN")
+    ],function(tokens, textoOriginal) {
+      return Mila.AST.nuevoNodo({
+        tipoNodo: "SetupUltrasonic",
+        hijos: {nombre:tokens[4],
+          pin_ECHO:Simu.Lenguaje.comoPin(tokens[8]),
+          pin_TRIGGER:Simu.Lenguaje.comoPin(tokens[11])
+        },
+        textoOriginal
+      });
+    }),
+    aJs:function(nodo, hijos) {
+      Simu.Diseño.RegistrarComponente({
+        componente:"ULTRASONIC",
+        nombre:Simu.Parser.identificadoresOriginales[hijos.nombre],
+        pines:{
+          ECHO:hijos.pin_ECHO,
+          TRIGGER:hijos.pin_TRIGGER
+        }
+      });
+    }
+  }
 };
 
 Simu.Lenguaje.comandosPrimitivos = {
@@ -62,29 +135,27 @@ Simu.Lenguaje.comandosPrimitivos = {
     }
   },
   "EncenderLed":{
-    p:P([tt("Encender"),tt("led"),rec("EXPRESIÓN"),
+    p:P([tt("Encender"),tt("led"),tt("en"),rec("EXPRESIÓN"),
       opt(sec([tt("con"),tt("intensidad"),rec("EXPRESIÓN"),opt(tt("%"))])),
       opt(sec([tt("durante"),rec("EXPRESIÓN"),opt(o([tt("ms"),tt("s"),tt("mms")]))]))
     ],function(tokens, textoOriginal) {
-      const hijos = {pin:Simu.Lenguaje.comoPin(tokens[2])};
+      const hijos = {pin:Simu.Lenguaje.comoPin(tokens[3])};
       let intensidad = "BINARIA";
-      if (tokens.length > 3 && Peque.Parser.esTokenAtómico(tokens[3]) && tokens[3].texto() == 'con') {
-        hijos.valor = tokens[5];
-        intensidad = tokens.length > 6 && Peque.Parser.esTokenAtómico(tokens[6]) && tokens[6].texto() == '%'
-          ? "PORCENTAJE"
-          : "RAW"
-        ;
+      let iDuración = 4;
+      if (tokens.length > 4 && Peque.Parser.esTokenAtómico(tokens[4]) && tokens[4].texto() == 'con') {
+        hijos.valor = tokens[6];
+        if (tokens.length > 7 && Peque.Parser.esTokenAtómico(tokens[7]) && tokens[7].texto() == '%') {
+          intensidad = "PORCENTAJE";
+          iDuración = 8;
+        } else {
+          intensidad = "RAW";
+          iDuración = 7;
+        }
       }
       const campos = {intensidad, unidad:'s'};
-      if (tokens.length > 3 && Peque.Parser.esTokenAtómico(tokens[3]) && tokens[3].texto() == 'durante') {
-        hijos.cantidad = tokens[4];
-        campos.unidad = tokens.length > 5 ? tokens[5].texto() : 's';
-      } else if (tokens.length > 6 && Peque.Parser.esTokenAtómico(tokens[6]) && tokens[6].texto() == 'durante') {
-        hijos.cantidad = tokens[7];
-        campos.unidad = tokens.length > 8 ? tokens[8].texto() : 's';
-      } else if (tokens.length > 7 && Peque.Parser.esTokenAtómico(tokens[7]) && tokens[7].texto() == 'durante') {
-        hijos.cantidad = tokens[8];
-        campos.unidad = tokens.length > 9 ? tokens[9].texto() : 's';
+      if (tokens.length > iDuración && Peque.Parser.esTokenAtómico(tokens[iDuración]) && tokens[iDuración].texto() == 'durante') {
+        hijos.cantidad = tokens[iDuración+1];
+        campos.unidad = tokens.length > (iDuración+2) ? tokens[iDuración+2].texto() : 's';
       }
       return Mila.AST.nuevoNodo({
         tipoNodo: "EncenderLed",
@@ -115,10 +186,10 @@ Simu.Lenguaje.comandosPrimitivos = {
     }
   },
   "ApagarLed":{
-    p:P([tt("Apagar"),tt("led"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
+    p:P([tt("Apagar"),tt("led"),tt("en"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
       return Mila.AST.nuevoNodo({
         tipoNodo: "ApagarLed",
-        hijos: {pin:Simu.Lenguaje.comoPin(tokens[2])},
+        hijos: {pin:Simu.Lenguaje.comoPin(tokens[3])},
         textoOriginal
       });
     }),
@@ -127,21 +198,37 @@ Simu.Lenguaje.comandosPrimitivos = {
     }
   },
   "EncenderBuzzer":{
-    p:P([tt("Encender"),tt("buzzer"),rec("EXPRESIÓN"), 
-      opt(sec([tt("tocando"), tt("la"), tt("nota"), rec("EXPRESIÓN")])), 
+    p:P([tt("Encender"),tt("buzzer"),tt("en"),rec("EXPRESIÓN"),
+      opt(o([
+        sec([tt("con"),o([tt("intensidad"),tt("frecuencia")]),rec("EXPRESIÓN"),opt(tt("%"))]),
+        sec([tt("tocando"), tt("la"), tt("nota"), rec("EXPRESIÓN")])
+      ])),
       opt(sec([tt("durante"), rec("EXPRESIÓN"), opt(o([tt("ms"), tt("s"), tt("mms")]))]))
     ],function(tokens, textoOriginal) {
-      const hijos = {pin:Simu.Lenguaje.comoPin(tokens[2])};
-      if(tokens.length > 3 && Peque.Parser.esTokenAtómico(tokens[3]) && tokens[3].texto() == 'tocando') {
-        hijos.nota = tokens[6];
+      const hijos = {pin:Simu.Lenguaje.comoPin(tokens[3])};
+      let intensidad = "BINARIA";
+      let iDuración = 4;
+      if(tokens.length > 4 && Peque.Parser.esTokenAtómico(tokens[4]) && tokens[4].texto() == 'con') {
+        hijos.valor = tokens[6];
+        iDuración = 7;
+        if (tokens.length > 7 && Peque.Parser.esTokenAtómico(tokens[7]) && tokens[7].texto() == '%') {
+          intensidad = "PORCENTAJE";
+          iDuración = 8;
+        } else if (tokens.length > 7 && Peque.Parser.esTokenAtómico(tokens[7]) && tokens[7].texto() == 'hz') {
+          intensidad = "HERTZ";
+          iDuración = 8;
+        } else {
+          intensidad = "RAW";
+        }
+      } else if (tokens.length > 4 && Peque.Parser.esTokenAtómico(tokens[4]) && tokens[4].texto() == 'tocando') {
+        hijos.nota = tokens[7];
+        intensidad = "NOTA"
+        iDuración = 8;
       }
-      const campos = {unidad:'s'};
-      if(tokens.length > 3 && Peque.Parser.esTokenAtómico(tokens[3]) && tokens[3].texto() == 'durante') {
-        hijos.cantidad = tokens[4];
-        campos.unidad = tokens.length > 5 ? tokens[5].texto() : 's';
-      } else if(tokens.length > 7 && Peque.Parser.esTokenAtómico(tokens[7]) && tokens[7].texto() == 'durante') {
-        hijos.cantidad = tokens[8];
-        campos.unidad = tokens.length > 9 ? tokens[9].texto() : 's';
+      const campos = {intensidad, unidad:'s'};
+      if(tokens.length > iDuración && Peque.Parser.esTokenAtómico(tokens[iDuración]) && tokens[iDuración].texto() == 'durante') {
+        hijos.cantidad = tokens[iDuración+1];
+        campos.unidad = tokens.length > (iDuración+2) ? tokens[(iDuración+2)].texto() : 's';
       }
       return Mila.AST.nuevoNodo({
         tipoNodo: "EncenderBuzzer",
@@ -152,28 +239,27 @@ Simu.Lenguaje.comandosPrimitivos = {
     }),
     aJs:function(nodo, hijos) {
       let pin = hijos.pin;
-      let nota = hijos.defineLaClave_('nota')
-        ? `${hijos.nota}`
-        : '"Do"'
+      let intensidad = nodo.intensidad();
+      let valor = hijos.defineLaClave_('valor')
+        ? hijos.valor
+        : '"HIGH"'
       ;
-      let código = `EncenderBuzzer({pin:${pin},nota:${nota}`;
+      let código = `EncenderBuzzer({pin:${pin},intensidad:"${intensidad}",valor:${valor}});`;
       if (hijos.defineLaClave_('cantidad')) {
         const duraciónEnMs = Simu.Lenguaje.tiempoAJs(hijos.cantidad, nodo.unidad());
-        código += `,duración:${duraciónEnMs}});\nEsperar(${duraciónEnMs});\nApagarBuzzer(${pin});`;
-      } else {
-        código += '});';
+        código += `\nEsperar(${duraciónEnMs});\nApagarBuzzer(${pin});`;
       }
       return código;
     },
     exec:function(parametros) {
-      Simu.Diseño.EncenderBuzzer(parametros.pin, parametros.nota);
+      Simu.Diseño.EncenderBuzzer(parametros.pin, parametros.intensidad, parametros.valor);
     }
   },
   "ApagarBuzzer":{
-    p:P([tt("Apagar"),tt("buzzer"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
+    p:P([tt("Apagar"),tt("buzzer"),tt("en"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
       return Mila.AST.nuevoNodo({
         tipoNodo: "ApagarBuzzer",
-        hijos: {pin:Simu.Lenguaje.comoPin(tokens[2])},
+        hijos: {pin:Simu.Lenguaje.comoPin(tokens[3])},
         textoOriginal
       });
     }),
@@ -271,10 +357,10 @@ Simu.Lenguaje.comandosPrimitivos = {
 
 Simu.Lenguaje.expresionesPrimitivas = {
   "lecturaDigital":{
-    p:P([tt("lectura"),tt("digital"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
+    p:P([tt("lectura"),tt("digital"),tt("en"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
       return Mila.AST.nuevoNodo({
         tipoNodo: "lecturaDigital",
-        hijos: {pin:Simu.Lenguaje.comoPin(tokens[2])},
+        hijos: {pin:Simu.Lenguaje.comoPin(tokens[3])},
         textoOriginal
       });
     }),
@@ -283,10 +369,10 @@ Simu.Lenguaje.expresionesPrimitivas = {
     }
   },
   "lecturaAnalogica":{
-    p:P([tt("lectura"),tt("analógica"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
+    p:P([tt("lectura"),tt("analógica"),tt("en"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
       return Mila.AST.nuevoNodo({
         tipoNodo: "lecturaAnalogica",
-        hijos: {pin:Simu.Lenguaje.comoPin(tokens[2])},
+        hijos: {pin:Simu.Lenguaje.comoPin(tokens[3])},
         textoOriginal
       });
     }),
@@ -294,10 +380,10 @@ Simu.Lenguaje.expresionesPrimitivas = {
       return Simu.Diseño.lecturaAnalogica(pin);
     }
   },
-  "distancia":{
+  "distanciaLite":{
     p:P([tt("distancia"),rec("EXPRESIÓN"),tt("a"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
       return Mila.AST.nuevoNodo({
-        tipoNodo: "distancia",
+        tipoNodo: "distanciaLite",
         hijos: {echo:Simu.Lenguaje.comoPin(tokens[1]),trigger:Simu.Lenguaje.comoPin(tokens[3])},
         textoOriginal
       });
@@ -305,18 +391,34 @@ Simu.Lenguaje.expresionesPrimitivas = {
     aJs:function(nodo, hijos) {
       let echo = hijos.echo;
       let trigger = hijos.trigger;
-      return `distancia({echo:${echo},trigger:${trigger}})`;
+      return `distanciaLite({echo:${echo},trigger:${trigger}})`;
     },
     exec:function(parametros) {
-      return Simu.Diseño.distancia(parametros.echo, parametros.trigger);
+      return Simu.Diseño.distanciaLite(parametros.echo, parametros.trigger);
+    }
+  },
+  "distanciaConfig":{
+    p:P([tt("distancia"),tt("con"),tt("sensor"),tt("de"),tt("ultrasonido"),tid],function(tokens, textoOriginal) {
+      return Mila.AST.nuevoNodo({
+        tipoNodo: "distanciaConfig",
+        hijos: {echo:Simu.Lenguaje.comoPin(tokens[1]),trigger:Simu.Lenguaje.comoPin(tokens[3])},
+        textoOriginal
+      });
+    }),
+    aJs:function(nodo, hijos) {
+      let nombre = `"${hijos.nombre}"`;
+      return `distanciaConfig({nombre:${nombre}})`;
+    },
+    exec:function(parametros) {
+      return Simu.Diseño.distanciaConfig(parametros.nombre);
     }
   },
   "estáOscuro":{
-    p:P([tt("está"),o([tt("oscuro"),tt("iluminado")]),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
+    p:P([tt("está"),o([tt("oscuro"),tt("iluminado")]),tt("en"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
       return Mila.AST.nuevoNodo({
         tipoNodo: "estáOscuro",
         campos: {neg:tokens[1].texto() == "oscuro"},
-        hijos: {pin:Simu.Lenguaje.comoPin(tokens[2])},
+        hijos: {pin:Simu.Lenguaje.comoPin(tokens[3])},
         textoOriginal
       });
     }),
@@ -328,11 +430,11 @@ Simu.Lenguaje.expresionesPrimitivas = {
     }
   },
   "luminosidad":{
-    p:P([tt("nivel"),tt("de"),tt("luz"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
+    p:P([tt("nivel"),tt("de"),tt("luz"),tt("en"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
       return Mila.AST.nuevoNodo({
         tipoNodo: "luminosidad",
         campos: {intensidad:"RAW"},
-        hijos: {pin:Simu.Lenguaje.comoPin(tokens[3])},
+        hijos: {pin:Simu.Lenguaje.comoPin(tokens[4])},
         textoOriginal
       });
     }),
@@ -344,11 +446,11 @@ Simu.Lenguaje.expresionesPrimitivas = {
     }
   },
   "luminosidadPorcentaje":{
-    p:P([tt("porcentaje"),tt("de"),tt("luminosidad"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
+    p:P([tt("porcentaje"),tt("de"),tt("luminosidad"),tt("en"),rec("EXPRESIÓN")],function(tokens, textoOriginal) {
       return Mila.AST.nuevoNodo({
         tipoNodo: "luminosidad",
         campos: {intensidad:"PORCENTAJE"},
-        hijos: {pin:Simu.Lenguaje.comoPin(tokens[3])},
+        hijos: {pin:Simu.Lenguaje.comoPin(tokens[4])},
         textoOriginal
       });
     })
