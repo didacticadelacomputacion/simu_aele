@@ -686,6 +686,15 @@ Simu.Componentes._Servo.prototype.RotarPataA_Grados = function(ángulo) {
   this._pata.dibujo.CambiarEstilo_A_('rotación', ángulo);
 };
 
+Simu.Componentes._Componente.prototype.esUnServo = function() {
+  Mila.Contrato({
+    Propósito: ["Indicar si este componente es un servo.", Mila.Tipo.Booleano]
+  });
+  return false;
+};
+
+Simu.Componentes._Servo.prototype.esUnServo = function() { return true; };
+
 // Matriz de leds
 
 Simu.Componentes._MatrizLed = function MatrizLed() {};
@@ -787,6 +796,16 @@ Simu.Componentes._MatrizLed.prototype.Reiniciar = function() {
   });
   this._círculosDeLeds.forEach((círculo, i) => this._PintarLed_(i, false));
 };
+
+Simu.Componentes._Componente.prototype.esUnaMatrizDeLeds = function() {
+  Mila.Contrato({
+    Propósito: ["Indicar si este componente es una matriz de leds.", Mila.Tipo.Booleano]
+  });
+  return false;
+};
+
+Simu.Componentes._MatrizLed.prototype.esUnaMatrizDeLeds = function() { return true; };
+
 // Sonar
 
 Simu.Componentes._Sonar = function Sonar() {};
@@ -996,6 +1015,13 @@ Simu.Componentes.nuevoLdr = function(datosComponente) {
       }
     );
   }
+  nuevo._ficha = {};
+  Simu.Carga.CargarArchivoSvg_YLuego_(
+    'LDR_R1.svg', // TODO: que también pueda ser R0 (la ficha horizontal)
+    (dibujo) => {
+      nuevo._ficha.dibujo = dibujo;
+    }
+  );
   return nuevo;
 };
 
@@ -1006,7 +1032,7 @@ Simu.Componentes._Ldr.prototype.dibujo = function() {
   });
   return this._dibujoRotable_(this._pines.fold(
     (clave, valor, rec) => rec.cons(valor.dibujo), []
-  ).cons(this._dibujoBase));
+  ).cons(this._dibujoBase).snoc(this._ficha.dibujo));
 };
 
 
