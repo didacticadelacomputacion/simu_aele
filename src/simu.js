@@ -10,7 +10,9 @@ Mila.Módulo({
 Simu.ajustes = {
   modoCódigo:"EDITAR", // VER, EDITAR, NO
   modoVer:"MODULOS", // PINES, MODULOS
-  placa:"UNO" // UNO MEGA NANO ...
+  placa:"UNO", // UNO MEGA NANO ...
+  colorFondoCódigo:"#fbf8f1",
+  colorFondoTrabajo: "#f1e7cf"
 };
 
 Mila.alIniciar(function() {
@@ -82,10 +84,19 @@ Simu.IniciarConCódigo = function(código) {
   if (setupPlaca.esAlgo()) {
     setupPlaca = JSON.parse(setupPlaca);
   }
+  let colorFondoCódigo = Mila.Navegador.argumentoUrl('colorFondoCódigo');
+  if (colorFondoCódigo.esAlgo()) {
+    Simu.ajustes.colorFondoCódigo = colorFondoCódigo;
+  }
+  let colorFondoTrabajo = Mila.Navegador.argumentoUrl('colorFondoTrabajo');
+  if (colorFondoTrabajo.esAlgo()) {
+    Simu.ajustes.colorFondoTrabajo = colorFondoTrabajo;
+  }
+
 
   // Crear UI
   Simu.areaTexto = Mila.Pantalla.nuevaAreaTexto({
-    texto:código, colorBorde: "#aaa",
+    texto:código, colorBorde: "#aaa", colorFondo: Simu.ajustes.colorFondoCódigo,
     editable:(Simu.ajustes.modoCódigo == "EDITAR")
   });
   let elementosEscritorio = [];

@@ -20,7 +20,7 @@ Simu.Diseño.Inicializar = function(modo, placa, setupPlaca) {
     Simu.Diseño.pinesIO = setupPlaca.pinesIO;
     Simu.Diseño.componentes = setupPlaca.componentes;
   }
-  Simu.Diseño.panel = Mila.Pantalla.nuevoPanel();
+  Simu.Diseño.panel = Mila.Pantalla.nuevoPanel({colorFondo: Simu.ajustes.colorFondoTrabajo});
   return Simu.Diseño.panel;
 };
 
@@ -193,7 +193,7 @@ Simu.Diseño.DibujarMódulos = function() {
   const contenido = Simu.Diseño.componentes.valoresContenidos().transformados(componente => componente.componente);
   const escena = Mila.Escena.nueva({contenido});
   const cámara = Mila.Cámara.nueva({zoom:50});
-  Simu.Diseño.escenario = Mila.Pantalla.nuevoEscenario({cámara, escena, modoHtml:Mila.Pantalla.ModoHtmlLienzo.Svg});
+  Simu.Diseño.escenario = Mila.Pantalla.nuevoEscenario({cámara, escena, modoHtml:Mila.Pantalla.ModoHtmlLienzo.Svg, colorFondo:Simu.ajustes.colorFondoTrabajo});
   Simu.Diseño.AgregarListenersEscenario();
   Simu.Diseño.panel.CambiarElementosA_(Simu.Diseño.escenario);
   Simu.Cables.Inicializar();
