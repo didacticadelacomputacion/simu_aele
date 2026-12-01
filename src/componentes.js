@@ -744,19 +744,42 @@ Simu.Componentes.nuevaMatrizLed = function(datosComponente) {
     'MatrizLED_BASE.svg',
     (dibujo) => nuevo.CambiarDibujoBaseA_(dibujo)
   );
-  nuevo._círculosDeLeds = [];
-  Simu.Carga.CargarArchivoSvg_YLuego_(
-    'MatrizLED_LEDS.svg',
-    (dibujo) => {
-      nuevo._dibujoLeds = dibujo;
-      const círculos = Simu.Componentes._hojasDeDibujo_(dibujo).filter(hoja => hoja.estilo().colorFondo == '#cccccc');
-      for (let fila = 0; fila < 8; fila++) {
-        for (let columna = 0; columna < 8; columna++) {
-          nuevo._círculosDeLeds.push(círculos[columna * 8 + 7 - fila]);
-        }
+  nuevo._ledsApagados = [];
+  nuevo._ledsEncendidos = [];
+  const ledsPorLado = 8;
+  const centroDelPrimerLedEnX = 11.46;
+  const centroDelPrimerLedEnY = 42.89;
+  const separaciónEntreLedsEnX = 15.27;
+  const separaciónEntreLedsEnY = 15.24;
+  const centroDeLaImagenDeUnLed = 50;
+  for (let posición = 0; posición < ledsPorLado * ledsPorLado; posición++) {
+    const columna = posición % ledsPorLado;
+    const fila = Math.floor(posición / ledsPorLado);
+    const ubicaciónDelLed = {
+      posiciónX: centroDelPrimerLedEnX + separaciónEntreLedsEnX * columna - centroDeLaImagenDeUnLed,
+      posiciónY: centroDelPrimerLedEnY + separaciónEntreLedsEnY * fila - centroDeLaImagenDeUnLed
+    };
+    Simu.Carga.CargarArchivoSvg_YLuego_(
+      'MatrizLED_LED_apagada.svg',
+      (dibujo) => {
+        nuevo._ledsApagados[posición] = Mila.Dibujo.deGrupo_([dibujo], ubicaciónDelLed);
       }
-    }
-  );
+    );
+    Simu.Carga.CargarArchivoSvg_YLuego_(
+      'MatrizLED_LED_encendida.svg',
+      (dibujo) => {
+        nuevo._ledsEncendidos[posición] = {
+          dibujo: Mila.Dibujo.deGrupo_([dibujo], ubicaciónDelLed),
+          partes: Simu.Componentes._hojasDeDibujo_(dibujo).map(hoja => ({
+            hoja,
+            opacidadFondo: hoja.estilo().opacidadFondo ?? 1,
+            colorBorde: hoja.estilo().colorBorde
+          }))
+        };
+        nuevo._PintarLed_(posición, false);
+      }
+    );
+  }
   nuevo._pines = {};
   for (const nombrePin of ['VCC', 'GND', 'DIN', 'CS', 'CLK']) {
     nuevo._pines[`pin_${nombrePin}`] = {};
@@ -789,7 +812,10 @@ Simu.Componentes._MatrizLed.prototype.dibujo = function() {
     Propósito: ["Describir el dibujo de esta matriz led.", Mila.Tipo.Dibujo]
   });
   return this._dibujoRotable_(
-    [this._dibujoBase, this._dibujoLeds].concat(Object.values(this._pines).map(pin => pin.dibujo))
+    [this._dibujoBase]
+      .concat(this._ledsApagados)
+      .concat(this._ledsEncendidos.map(led => led.dibujo))
+      .concat(Object.values(this._pines).map(pin => pin.dibujo))
   );
 };
 Simu.Componentes._MatrizLed.prototype._PintarLed_ = function(posición, encendido) {
@@ -800,7 +826,12 @@ Simu.Componentes._MatrizLed.prototype._PintarLed_ = function(posición, encendid
       [encendido, Mila.Tipo.Booleano]
     ]
   });
-  this._círculosDeLeds[posición].CambiarColorFondoA_(encendido ? '#ff0000' : '#cccccc');
+  this._ledsEncendidos[posición].partes.forEach(parte => {
+    parte.hoja.CambiarEstilo_A_('opacidadFondo', encendido ? parte.opacidadFondo : 0);
+    if (parte.colorBorde !== undefined) {
+      parte.hoja.CambiarEstilo_A_('colorBorde', encendido ? parte.colorBorde : 'none');
+    }
+  });
 };
 Simu.Componentes._MatrizLed.prototype.Dibujar_ = function(dibujo) {
   Mila.Contrato({
@@ -811,13 +842,13 @@ Simu.Componentes._MatrizLed.prototype.Dibujar_ = function(dibujo) {
     ]
   });
   const tieneCorriente = this.estáConectadoALaCorriente();
-  this._círculosDeLeds.forEach((círculo, i) => this._PintarLed_(i, tieneCorriente && dibujo[i] == "O"));
+  this._ledsEncendidos.forEach((led, i) => this._PintarLed_(i, tieneCorriente && dibujo[i] == "O"));
 };
 Simu.Componentes._MatrizLed.prototype.Reiniciar = function() {
   Mila.Contrato({
     Propósito: "Devolver esta matriz led a su estado apagado."
   });
-  this._círculosDeLeds.forEach((círculo, i) => this._PintarLed_(i, false));
+  this._ledsEncendidos.forEach((led, i) => this._PintarLed_(i, false));
 };
 
 Simu.Componentes._Componente.prototype.esUnaMatrizDeLeds = function() {
@@ -1114,7 +1145,7 @@ Simu.Componentes.nuevoMonitor = function(datosComponente) {
   return nuevo;
 };
 
-// Objetos de interacción 
+// Objetos de interacción
 
 // Bombilla
 
@@ -1271,7 +1302,7 @@ Simu.Componentes._Bombilla.prototype._ActualizarDibujo_ = function() {
   this._resplandor.paradas.forEach(parada => parada.setAttribute("stop-color", colorEncendido));
   this._gradienteEncendido.paradaBorde.setAttribute("stop-color", colorEncendido);
   this._brilloDelVidrio.CambiarEstilo_A_(
-    'colorFondo', 
+    'colorFondo',
     this._encendido ? `url(#${this._gradienteEncendido.id})` : this._brilloApagado);
   this._resplandor.paradaBorde.setAttribute("offset", `${45 + 55 * this._intensidadLuminica}%`);
   this._resplandor.dibujo.CambiarEstilo_A_('opacidadFondo', this._encendido ? 1 : 0);
