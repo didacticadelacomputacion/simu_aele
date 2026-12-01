@@ -10,6 +10,27 @@ Simu.Cables._estadoDibujo = null;
 
 Simu.Cables._cables = [];
 
+Simu.Cables._coloresDeCables = [
+  "#ff0000",
+  "#ffa500",
+  "#ffff00",
+  "#008000",
+  "#0000ff",
+  "#800080",
+  "#8b4513",
+  "#808080",
+  "#000000",
+  "#ffffff"
+]
+Simu.Cables._cantidadDeCablesCreados = 0;
+
+Simu.Cables._colorDelProximoCable_ = function() {
+  Mila.Contrato({
+    Propósito: ["Devolver el color que le toca al próximo cable que se cree, de la lista de colores predefinidos.",
+    Mila.Tipo.Texto]
+  });
+  return Simu.Cables._coloresDeCables[Simu.Cables._cantidadDeCablesCreados % Simu.Cables._coloresDeCables.length];
+}
 
 Simu.Cables._lienzoSvg = null;
 Simu.Cables._overlay = null;
@@ -35,6 +56,7 @@ Simu.Cables.Inicializar = function () {
 
   Simu.Cables._estadoDibujo = null;
   Simu.Cables._cables = [];
+  Simu.Cables._cantidadDeCablesCreados = 0;
   Simu.Cables._ocultarPanelEdicion_();
   Simu.Cables._cableSeleccionado = null;
 
@@ -220,7 +242,7 @@ Simu.Cables._onClickLienzo_ = function (evento) {
 
     const centro = Simu.Cables._centroPinEnSvg_(pin.componente, pin.pinKey);
     if (!centro) return;
-    const color = "#e74c3c";
+    const color = Simu.Cables._colorDelProximoCable_();
     const linea = Simu.Cables._crearLinea_(
       centro.x,
       centro.y,
@@ -284,7 +306,7 @@ Simu.Cables.CrearCableEntre_Y_ = function(pinA, pinB) {
   });
   const centroA = Simu.Cables._centroPinEnSvg_(pinA.componente, pinA.pinKey);
   const centroB = Simu.Cables._centroPinEnSvg_(pinB.componente, pinB.pinKey);
-  const color = "#e74c3c";
+  const color = Simu.Cables._colorDelProximoCable_();
   const linea = Simu.Cables._crearLinea_(
     centroA.x,
     centroA.y,
@@ -314,6 +336,7 @@ Simu.Cables.CrearCableEntre_Y_Con_ = function(pinA, pinB, linea, color) {
   });
   const nuevoCable = {color, pinA, pinB, linea};
   Simu.Cables._cables.push(nuevoCable);
+  Simu.Cables._cantidadDeCablesCreados++;
   linea.setAttribute("pointer-events", "stroke");
   linea.addEventListener("click", (e) => {
     if (Simu.Cables._estadoDibujo !== null) return;
