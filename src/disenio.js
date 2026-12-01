@@ -83,6 +83,10 @@ Simu.Diseño.componentes = {
     clase:"LED_MATRIX", nombre:"mi matriz led", pines: [4, 7, 'A0'],
     ubicación:Mila.Geometria.puntoEn__(0,800)
   },
+  'BOMBILLA_1':{
+    clase:"BOMBILLA", 
+    ubicación:Mila.Geometria.puntoEn__(500,0)
+  },
   /* BUZZER_9:{
     clase:"BUZZER", pin:9,
     ubicación:Mila.Geometria.puntoEn__(600,0)

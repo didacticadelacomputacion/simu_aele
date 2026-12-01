@@ -42,6 +42,8 @@ Simu.Componentes.nuevo = function(datosComponente) {
       return Simu.Componentes.nuevoLdr(datosComponente);
     case "MONITOR":
       return Simu.Componentes.nuevoMonitor(datosComponente);
+    case "BOMBILLA":
+      return Simu.Componentes.nuevaBombilla(datosComponente);
   }
 };
 
@@ -122,6 +124,14 @@ Simu.Componentes._Componente.prototype.posiciónEnY = function() {
     Propósito: ["Describir la posición Y de este componente.", Mila.Tipo.Numero]
   });
   return this._posiciónY;
+};
+
+Simu.Componentes._Componente.prototype.centro = function() {
+  Mila.Contrato({
+    Propósito: ["Describir el punto central de este componente.", Mila.Tipo.Punto]
+  });
+  const tamaño = this._tamañoSvg || {ancho:50, alto:50};
+  return Mila.Geometria.puntoEn__(this._posiciónX + tamaño.ancho / 2, this._posiciónY + tamaño.alto / 2);
 };
 
 Simu.Componentes._Componente.prototype.dibujo = function() {
@@ -521,6 +531,19 @@ Simu.Componentes._Componente.prototype.esUnLed = function() {
 };
 
 Simu.Componentes._Led.prototype.esUnLed = function() { return true; };
+
+Simu.Componentes._Componente.prototype.esUnaFuenteDeLuz = function() {
+  Mila.Contrato({
+    Propósito: ["Indicar si este componente es una fuente de luz.", Mila.Tipo.Booleano]
+  });
+  return false;
+};
+
+Simu.Componentes._Led.prototype.esUnaFuenteDeLuz = function() { return true; };
+
+Simu.Componentes._Led.prototype.alcanceDeLuz = function() {
+  return 200;
+};
 
 // Buzzer
 
@@ -1050,27 +1073,22 @@ Simu.Componentes._Ldr.prototype.esUnLdr = function() { return true; };
 Simu.Componentes._Ldr.prototype.nivelDeLuz = function() {
   Mila.Contrato({
     Propósito: [
-      "Describir el nivel de luz ambiente que detecta este ldr según qué tan cerca y encendidos estén los leds del escenario, entre 0 (oscuridad total) y 1 (máxima luz detectada).",
+      "Describir el nivel de luz ambiente que detecta este ldr.",
       Mila.Tipo.Numero
     ]
   });
   if (!this.estáConectadoALaCorriente()) {
     return 0;
   }
-  const ALCANCE = 200;
-  let nivel = 0;
-  for (let claveModulo in Simu.Diseño.componentes) {
-    const módulo = Simu.Diseño.componentes[claveModulo];
-    if (módulo.defineLaClave_('componente') && módulo.componente.esUnLed()) {
-      const otroLed = módulo.componente;
-      const dx = otroLed.posiciónEnX() - this.posiciónEnX();
-      const dy = otroLed.posiciónEnY() - this.posiciónEnY();
-      const distancia = Math.sqrt(dx*dx + dy*dy);
-      const aporte = otroLed.intensidadLuminica() * Math.max(0, 1 - distancia/ALCANCE);
-      nivel = Math.max(nivel, aporte);
-    }
-  }
-  return nivel;
+  const centro = this.centro();
+  return Object.values(Simu.Diseño.componentes)
+  .filter(datos => datos.componente && datos.componente.esUnaFuenteDeLuz())
+  .reduce((nivel, datos) => {
+    const fuente = datos.componente;
+    const centroDeLaFuente = fuente.centro();
+    const distancia = Math.hypot(centroDeLaFuente.x - centro.x, centroDeLaFuente.y - centro.y);
+    return Math.max(nivel, fuente.intensidadLuminica() * Math.max(0, 1 - distancia / fuente.alcanceDeLuz()));
+  }, 0);
 };
 
 // Monitor
@@ -1094,4 +1112,148 @@ Simu.Componentes.nuevoMonitor = function(datosComponente) {
   const nuevo = new Simu.Componentes._Monitor();
   nuevo.Inicializar(datosComponente);
   return nuevo;
+};
+
+// Objetos de interacción 
+
+// Bombilla
+
+Simu.Componentes._Bombilla = function Bombilla() {};
+Object.setPrototypeOf(Simu.Componentes._Bombilla.prototype, Simu.Componentes._Componente.prototype);
+
+Mila.Tipo.Registrar({
+  nombre: "ComponenteBombilla",
+  prototipo: Simu.Componentes._Bombilla,
+  subtipoDe: "Componente"
+});
+
+Simu.Componentes.nuevaBombilla = function(datosComponente) {
+  Mila.Contrato({
+    Propósito: ["Describe un nuevo bombilla a partir de los datos dados.", Mila.Tipo.ComponenteBombilla],
+    Parámetros: [
+      [datosComponente]
+    ]
+  });
+  const nuevo = new Simu.Componentes._Bombilla();
+  nuevo.Inicializar(datosComponente);
+  nuevo._encendido = false;
+  nuevo._intensidadLuminica = 1;
+  nuevo.CargarTamañoSvgDe_('Bombilla.svg');
+  Simu.Carga.CargarArchivoSvg_YLuego_(
+    'Bombilla.svg',
+    (dibujo) => {
+      nuevo.CambiarDibujoBaseA_(dibujo);
+      const hojas = Simu.Componentes._hojasDeDibujo_(dibujo);
+      nuevo._vidrio = hojas.filter(hoja => hoja.estilo().colorFondo == '#d9d9d9');
+      nuevo._brilloDelVidrio = hojas.find(hoja => String(hoja.estilo().colorFondo).startsWith('url'));
+      nuevo._brilloApagado = nuevo._brilloDelVidrio.estilo().colorFondo;
+      nuevo._gradienteEncendido = Simu.Componentes._NuevoGradienteDeBombilla_();
+      nuevo._ActualizarDibujo_();
+    }
+  );
+  return nuevo;
+};
+
+Simu.Componentes._Bombilla.prototype.escala = function() {
+  Mila.Contrato({
+    Propósito: [
+      "Describir la escala a la que se dibuja la bombilla respecto del tamaño de su svg.", Mila.Tipo.Numero]
+  });
+  return 0.35;
+};
+
+Simu.Componentes._Bombilla.prototype.centro = function() {
+  Mila.Contrato({
+    Propósito: [
+      "Describir el punto central de la bombilla en el escenario, ya escalado.", Mila.Tipo.Punto]
+  });
+  const tamaño = this._tamañoSvg || {ancho: 0, alto: 0};
+  return Mila.Geometria.puntoEn__(
+    this._posiciónX + tamaño.ancho * this.escala() / 2,
+    this._posiciónY + tamaño.alto * this.escala() / 2
+  );
+};
+
+Simu.Componentes._contadorGradientesDeBombilla = 0;
+
+Simu.Componentes._NuevoGradienteDeBombilla_ = function() {
+  const id = `bombilla-${Simu.Componentes._contadorGradientesDeBombilla++}`;
+  const gradiente = document.createElementNS("http://www.w3.org/2000/svg", "radialGradient");
+  gradiente.setAttribute("id", id);
+  gradiente.setAttribute("gradientUnits", "userSpaceOnUse");
+  gradiente.setAttribute("cx", "121");
+  gradiente.setAttribute("cy", "150");
+  gradiente.setAttribute("r", "165");
+  const paradaCentro = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+  paradaCentro.setAttribute("offset", "0%");
+  paradaCentro.setAttribute("stop-color", "#ffffff");
+  const paradaBorde = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+  paradaBorde.setAttribute("offset", "60%");
+  gradiente.append(paradaCentro, paradaBorde);
+  Simu.Componentes._DefsDeGradientesDeBrillo_().appendChild(gradiente);
+  return {id, paradaBorde};
+};
+
+Simu.Componentes._Bombilla.prototype.estáEncendido = function() {
+  Mila.Contrato({
+    Propósito: ["Indicar si esta bombilla está encendida.", Mila.Tipo.Booleano]
+  });
+  return this._encendido;
+};
+
+Simu.Componentes._Bombilla.prototype.intensidadLuminica = function() {
+  Mila.Contrato({
+    Propósito: ["Describir la intensidad luminica de esta bombilla, entre 0 y 1, esté encendida o no.", Mila.Tipo.Numero]
+  });
+  return this._intensidadLuminica;
+};
+
+Simu.Componentes._Bombilla.prototype.CambiarEncendidoA_ = function(encendido) {
+  Mila.Contrato({
+    Propósito: ["Encender o apagar la bombilla.", Mila.Tipo.Booleano]
+  });
+  this._encendido = encendido;
+  this._ActualizarDibujo_();
+};
+
+Simu.Componentes._Bombilla.prototype.CambiarIntensidadLuminicaA_ = function(intensidad) {
+  Mila.Contrato({
+    Propósito: "Regular la inensidad luminica de la bombilla a la dada, entre 0 y 1.",
+    Parámetros: [
+      [intensidad, Mila.Tipo.Numero]
+    ]
+  });
+  this._intensidadLuminica = Math.min(1, Math.max(0, intensidad));
+  this._ActualizarDibujo_();
+}
+
+Simu.Componentes._Bombilla.prototype._ActualizarDibujo_ = function() {
+  Mila.Contrato({
+    Propósito: "Mostrar el vidrio de esta bombilla gris si esta apagada, y amarillo mas o menos intenso según su intensidad luminica si está encendida."
+  });
+  if (!this._brilloDelVidrio) {
+    return;
+  }
+  const colorEncendido = `rgb(255, ${250 -36 * this._intensidadLuminica}, ${230 -179 * this._intensidadLuminica})`;
+  this._vidrio.forEach(hoja => hoja.CambiarEstilo_A_('colorFondo', this._encendido ? colorEncendido : '#d9d9d9'));
+  this._gradienteEncendido.paradaBorde.setAttribute("stop-color", colorEncendido);
+  this._brilloDelVidrio.CambiarEstilo_A_(
+    'colorFondo', 
+    this._encendido ? `url(#${this._gradienteEncendido.id})` : this._brilloApagado);
+};
+
+Simu.Componentes._Bombilla.prototype.esUnaFuenteDeLuz = function() {return true;};
+
+Simu.Componentes._Bombilla.prototype.intensidadLuminica = function() {
+  Mila.Contrato({
+    Propósito: ["Describir la intensidad luminica de esta bombilla, entre 0 y 1.", Mila.Tipo.Numero]
+  });
+  return this._encendido ? this._intensidadLuminica : 0;
+};
+
+Simu.Componentes._Bombilla.prototype.alcanceDeLuz = function() {
+  Mila.Contrato({
+    Propósito: ["Describir el alcance de luz de esta bombilla, en unidades del escenario.", Mila.Tipo.Numero]
+  });
+  return 600;
 };

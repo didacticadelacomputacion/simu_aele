@@ -9,6 +9,7 @@ Simu.InterfazMódulos._tiposDeMóduloAgregables = [
   { clase: "LED", etiqueta: "Led" },
   { clase: "BUZZER", etiqueta: "Buzzer" },
   { clase: "ULTRASONIC", etiqueta: "Sensor ultrasónico" },
+  { clase: "BOMBILLA", etiqueta: "Bombilla" },
  // { clase: "SERVO", etiqueta: "Servo" },
 ];
 
@@ -28,6 +29,9 @@ Simu.InterfazMódulos._arrastreRotación = null;
 Simu.InterfazMódulos._svgCono = null;
 Simu.InterfazMódulos._formaCono = null;
 Simu.InterfazMódulos._puntoImpacto = null;
+Simu.InterfazMódulos._panelBombilla = null;
+Simu.InterfazMódulos._casillaBombilla = null;
+Simu.InterfazMódulos._deslizadorBombilla = null;
 
 Simu.InterfazMódulos.Inicializar = function () {
   if (Simu.InterfazMódulos._lienzoSvg) {
@@ -213,6 +217,11 @@ Simu.InterfazMódulos.ActualizarOverlay_ = function () {
   } else {
     Simu.InterfazMódulos._OcultarPanelColor_();
   }
+  if( datos && datos.clase === "BOMBILLA") {
+    Simu.InterfazMódulos._MostrarPanelBombilla_(datos.componente, rect, MARGEN);
+  } else {
+    Simu.InterfazMódulos._OcultarPanelBombilla_();
+  }
   if (datos && datos.clase === "ULTRASONIC") {
     Simu.InterfazMódulos._MostrarCono_(datos.componente);
   } else {
@@ -241,6 +250,7 @@ Simu.InterfazMódulos._QuitarOverlaySelección_ = function () {
   }
   Simu.InterfazMódulos._iconoMover = null;
   Simu.InterfazMódulos._OcultarPanelColor_();
+  Simu.InterfazMódulos._OcultarPanelBombilla_();
   Simu.InterfazMódulos._OcultarCono_();
   if (Simu.InterfazMódulos._iconoRotar && Simu.InterfazMódulos._iconoRotar.parentNode) {
     Simu.InterfazMódulos._iconoRotar.parentNode.removeChild(Simu.InterfazMódulos._iconoRotar);
@@ -301,6 +311,78 @@ Simu.InterfazMódulos._OcultarPanelColor_ = function () {
   }
   Simu.InterfazMódulos._panelColor = null;
   Simu.InterfazMódulos._pickerColor = null;
+};
+
+Simu.InterfazMódulos._MostrarPanelBombilla_ = function (componente, rect, margen) {
+  if (!Simu.InterfazMódulos._panelBombilla) {
+    const panel = document.createElement("div");
+    panel.style.cssText = [
+      "position:fixed",
+      "background:#2d2d2d",
+      "border:1px solid #555",
+      "border-radius:8px",
+      "padding:6px 10px",
+      "display:flex",
+      "align-items:center",
+      "gap:10px",
+      "color:#eee",
+      "font-size:14px",
+      "box-shadow:0 4px 12px rgba(0,0,0,0.5)",
+      "z-index:901",
+    ].join(";");
+
+    const etiqueta = document.createElement("label");
+    etiqueta.style.cssText = "display:flex; align-items:center; gap:6px; cursor:pointer";
+    const casilla = document.createElement("input");
+    casilla.type = "checkbox";
+    casilla.title = "Encender o apagar la bombilla";
+    casilla.addEventListener("click", (e) => e.stopPropagation());
+    etiqueta.appendChild(casilla);
+    etiqueta.appendChild(document.createTextNode("Encender"));
+    panel.appendChild(etiqueta);
+
+    const deslizador = document.createElement("input");
+    deslizador.type = "range";
+    deslizador.min = "0";
+    deslizador.max = "100";
+    deslizador.value = "100";
+    deslizador.title = "Intensidad luminica de la bombilla";
+    deslizador.style.cssText =
+      "width:90px;cursor:pointer";
+    deslizador.addEventListener("click", (e) => e.stopPropagation());
+    panel.appendChild(deslizador);
+
+    document.body.appendChild(panel);
+    Simu.InterfazMódulos._panelBombilla = panel;
+    Simu.InterfazMódulos._casillaBombilla = casilla;
+    Simu.InterfazMódulos._deslizadorBombilla = deslizador;
+  }
+
+
+  Simu.InterfazMódulos._casillaBombilla.checked = componente.estáEncendido();
+  Simu.InterfazMódulos._casillaBombilla.onchange = function () {
+    componente.CambiarEncendidoA_(Simu.InterfazMódulos._casillaBombilla.checked);
+  };
+  Simu.InterfazMódulos._deslizadorBombilla.oninput = function () {
+    componente.CambiarIntensidadLuminicaA_(Simu.InterfazMódulos._deslizadorBombilla.value / 100);
+  };
+
+  Simu.InterfazMódulos._panelBombilla.style.left = `${rect.right + margen + 30}px`;
+  Simu.InterfazMódulos._panelBombilla.style.top = `${rect.top - margen}px`;
+};
+
+Simu.InterfazMódulos._OcultarPanelBombilla_ = function () {
+  if (
+    Simu.InterfazMódulos._panelBombilla &&
+    Simu.InterfazMódulos._panelBombilla.parentNode
+  ) {
+    Simu.InterfazMódulos._panelBombilla.parentNode.removeChild(
+      Simu.InterfazMódulos._panelBombilla,
+    );
+  }
+  Simu.InterfazMódulos._panelBombilla = null;
+  Simu.InterfazMódulos._casillaBombilla = null;
+  Simu.InterfazMódulos._deslizadorBombilla = null;
 };
 
 Simu.InterfazMódulos._PASO_ROTACIÓN = 15;
