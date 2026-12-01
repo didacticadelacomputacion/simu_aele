@@ -1148,6 +1148,7 @@ Simu.Componentes.nuevaBombilla = function(datosComponente) {
       nuevo._brilloDelVidrio = hojas.find(hoja => String(hoja.estilo().colorFondo).startsWith('url'));
       nuevo._brilloApagado = nuevo._brilloDelVidrio.estilo().colorFondo;
       nuevo._gradienteEncendido = Simu.Componentes._NuevoGradienteDeBombilla_();
+      nuevo._resplandor = Simu.Componentes._NuevoResplandorDeBombilla_();
       nuevo._ActualizarDibujo_();
     }
   );
@@ -1194,6 +1195,37 @@ Simu.Componentes._NuevoGradienteDeBombilla_ = function() {
   return {id, paradaBorde};
 };
 
+Simu.Componentes._NuevoResplandorDeBombilla_ = function() {
+  const id = `bombilla-${Simu.Componentes._contadorGradientesDeBombilla++}`;
+  const gradiente = document.createElementNS("http://www.w3.org/2000/svg", "radialGradient");
+  gradiente.setAttribute("id", id);
+  const paradaCentro = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+  paradaCentro.setAttribute("offset", "0%");
+  const paradaVidrio = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+  paradaVidrio.setAttribute("offset", "45%");
+  const paradaBorde = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+  paradaBorde.setAttribute("stop-opacity", "0");
+  gradiente.append(paradaCentro, paradaVidrio, paradaBorde);
+  Simu.Componentes._DefsDeGradientesDeBrillo_().appendChild(gradiente);
+  return {
+    paradas: [paradaCentro, paradaVidrio, paradaBorde],
+    paradaBorde,
+    dibujo: Mila.Dibujo.deCírculo_(
+      Mila.Geometria.círculoEn__DeRadio_(121, 150, 270),
+      {colorFondo: `url(#${id})`, opacidadFondo: 0}
+    )
+  };
+};
+
+
+Simu.Componentes._Bombilla.prototype.dibujo = function() {
+  Mila.Contrato({
+    Propósito: ["Describir el dibujo de esta bombilla, con su resplandor detrás.", Mila.Tipo.Dibujo]
+  });
+  return this._dibujoRotable_([this._resplandor.dibujo, this._dibujoBase]);
+};
+
+
 Simu.Componentes._Bombilla.prototype.estáEncendido = function() {
   Mila.Contrato({
     Propósito: ["Indicar si esta bombilla está encendida.", Mila.Tipo.Booleano]
@@ -1229,17 +1261,20 @@ Simu.Componentes._Bombilla.prototype.CambiarIntensidadLuminicaA_ = function(inte
 
 Simu.Componentes._Bombilla.prototype._ActualizarDibujo_ = function() {
   Mila.Contrato({
-    Propósito: "Mostrar el vidrio de esta bombilla gris si esta apagada, y amarillo mas o menos intenso según su intensidad luminica si está encendida."
+    Propósito: "Mostrar la bombilla gris si esta apagada, y si está encendida con un resplandor amarillo mas grande y fuerte cuanta mas intensidad luminica tenga."
   });
   if (!this._brilloDelVidrio) {
     return;
   }
   const colorEncendido = `rgb(255, ${250 -36 * this._intensidadLuminica}, ${230 -179 * this._intensidadLuminica})`;
   this._vidrio.forEach(hoja => hoja.CambiarEstilo_A_('colorFondo', this._encendido ? colorEncendido : '#d9d9d9'));
+  this._resplandor.paradas.forEach(parada => parada.setAttribute("stop-color", colorEncendido));
   this._gradienteEncendido.paradaBorde.setAttribute("stop-color", colorEncendido);
   this._brilloDelVidrio.CambiarEstilo_A_(
     'colorFondo', 
     this._encendido ? `url(#${this._gradienteEncendido.id})` : this._brilloApagado);
+  this._resplandor.paradaBorde.setAttribute("offset", `${45 + 55 * this._intensidadLuminica}%`);
+  this._resplandor.dibujo.CambiarEstilo_A_('opacidadFondo', this._encendido ? 1 : 0);
 };
 
 Simu.Componentes._Bombilla.prototype.esUnaFuenteDeLuz = function() {return true;};
