@@ -617,8 +617,17 @@ Simu.Diseño.EncenderBuzzer = function(pin, intensidad, valor) {
         Simu.Diseño.ApagarBuzzer(pin);
       } else if (intensidad == "NOTA") {
         componente.TocarNota_(valor);
-      } else { // COMPLETAR
-        componente.TocarNota_("Do");
+      } else if (intensidad == "HERTZ") {
+        componente.TocarFrecuencia_(valor);
+      } else {
+        let frecuencia = 2500;
+        let volumen = 100;
+        if (intensidad == "RAW") {
+          volumen = 100 * (valor < componente.mínimoPWM() ? 0 : minimoEntre_Y_(valor, 255)) / 255;
+        } else if (intensidad == "PORCENTAJE") {
+          volumen = valor < componente.mínimoPorcentaje() ? 0 : minimoEntre_Y_(valor, 100);
+        } // else: intensidad == "BINARIA" && valor == "HIGH" (no hay nada que hacer)
+        componente.TocarFrecuencia_ConVolumen_(frecuencia, volumen);
       }
     } else {
       Simu.Diseño.BOOM(`No hay un buzzer en el pin ${pin}.`);

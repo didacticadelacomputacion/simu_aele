@@ -570,6 +570,8 @@ Simu.Componentes.nuevoBuzzer = function(datosComponente) {
   nuevo.Inicializar(datosComponente);
   nuevo.CambiarPinesDeCorrienteA_({tierra:'pin_negativo'});
   nuevo.CargarTamañoSvgDe_('BUZZER_BASE.svg');
+  nuevo._volumenMáximo = 20;
+  nuevo._mínimoPwm = 30;
   const prefijoNombreArchivos = 'BUZZER';
   Simu.Carga.CargarArchivoSvg_YLuego_(
     `${prefijoNombreArchivos}_BASE.svg`,
@@ -589,7 +591,7 @@ Simu.Componentes.nuevoBuzzer = function(datosComponente) {
   }
   // nuevo._ondasDeSonido = ...
   nuevo._canal = Mila.Audio.nuevoCanal();
-  nuevo._canal.EstablecerVolumenEn_(20);
+  nuevo._canal.EstablecerVolumenEn_(nuevo._volumenMáximo);
   return nuevo;
 };
 
@@ -600,6 +602,26 @@ Simu.Componentes._Buzzer.prototype.dibujo = function() {
   return this._dibujoRotable_(this._pines.fold(
     (clave, valor, rec) => rec.cons(valor.dibujo), []
   ).cons(this._dibujoBase)/*.snoc(this._ondasDeSonido.dibujo)*/);
+};
+
+Simu.Componentes._Buzzer.prototype.mínimoPWM = function() {
+  Mila.Contrato({
+    Propósito: [
+      "Describir el mínimo valor de PWM para el cual este buzzer reproduce algún sonido.",
+      Mila.Tipo.Numero
+    ]
+  });
+  return this._mínimoPwm;
+};
+
+Simu.Componentes._Buzzer.prototype.mínimoPorcentaje = function() {
+  Mila.Contrato({
+    Propósito: [
+      "Describir el mínimo porcentaje de intensidad para el cual este buzzer reproduce algún sonido.",
+      Mila.Tipo.Numero
+    ]
+  });
+  return 100 * this._mínimoPwm / 255;
 };
 
 Simu.Componentes._Buzzer.prototype.TocarNota_ = function(nota) {
@@ -613,7 +635,34 @@ Simu.Componentes._Buzzer.prototype.TocarNota_ = function(nota) {
     this.Detener();
     return;
   }
-  this._canal.Reproducir(nota);
+  this._canal.Reproducir(nota, {volumen:this._volumenMáximo});
+};
+
+Simu.Componentes._Buzzer.prototype.TocarFrecuencia_ = function(frecuencia) {
+  Mila.Contrato({
+    Propósito: "Reproducir la frecuencia dada en este buzzer.",
+    Parámetros: [
+      [frecuencia, Mila.Tipo.Numero]
+    ]
+  });
+  this.TocarFrecuencia_ConVolumen_(frecuencia, 100);
+};
+
+Simu.Componentes._Buzzer.prototype.TocarFrecuencia_ConVolumen_ = function(frecuencia, volumen=100) {
+  Mila.Contrato({
+    Propósito: "Reproducir la frecuencia dada en este buzzer con el volumen dado.",
+    Parámetros: [
+      [frecuencia, Mila.Tipo.Numero],
+      [volumen, Mila.Tipo.Numero]
+    ]
+  });
+  if (!this.estáConectadoALaCorriente()) {
+    this.Detener();
+    return;
+  }
+  this._canal.ReproducirFrecuencia(frecuencia, {volumen:
+    volumen*this._volumenMáximo/100
+  });
 };
 
 Simu.Componentes._Buzzer.prototype.Detener = function() {

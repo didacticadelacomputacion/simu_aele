@@ -200,7 +200,7 @@ Simu.Lenguaje.comandosPrimitivos = {
   "EncenderBuzzer":{
     p:P([tt("Encender"),tt("buzzer"),tt("en"),rec("EXPRESIÓN"),
       opt(o([
-        sec([tt("con"),o([tt("intensidad"),tt("frecuencia")]),rec("EXPRESIÓN"),opt(tt("%"))]),
+        sec([tt("con"),o([tt("intensidad"),tt("frecuencia")]),rec("EXPRESIÓN"),opt(o([tt("%"),tt("hz")]))]),
         sec([tt("tocando"), tt("la"), tt("nota"), rec("EXPRESIÓN")])
       ])),
       opt(sec([tt("durante"), rec("EXPRESIÓN"), opt(o([tt("ms"), tt("s"), tt("mms")]))]))
@@ -221,7 +221,7 @@ Simu.Lenguaje.comandosPrimitivos = {
           intensidad = "RAW";
         }
       } else if (tokens.length > 4 && Peque.Parser.esTokenAtómico(tokens[4]) && tokens[4].texto() == 'tocando') {
-        hijos.nota = tokens[7];
+        hijos.valor = tokens[7];
         intensidad = "NOTA"
         iDuración = 8;
       }
