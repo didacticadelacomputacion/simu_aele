@@ -44,6 +44,8 @@ Simu.Componentes.nuevo = function(datosComponente) {
       return Simu.Componentes.nuevoMonitor(datosComponente);
     case "BOMBILLA":
       return Simu.Componentes.nuevaBombilla(datosComponente);
+    case "OBSTÁCULO":
+      return Simu.Componentes.nuevoObstáculo(datosComponente);
   }
 };
 
@@ -1322,4 +1324,34 @@ Simu.Componentes._Bombilla.prototype.alcanceDeLuz = function() {
     Propósito: ["Describir el alcance de luz de esta bombilla, en unidades del escenario.", Mila.Tipo.Numero]
   });
   return 600;
+};
+
+// OBSTÁCULO
+
+Simu.Componentes._Obstáculo = function Obstáculo() {};
+Object.setPrototypeOf(Simu.Componentes._Obstáculo.prototype, Simu.Componentes._Componente.prototype);
+
+Mila.Tipo.Registrar({
+  nombre: "ComponenteObstáculo",
+  prototipo: Simu.Componentes._Obstáculo,
+  subtipoDe: "Componente"
+});
+
+Simu.Componentes.nuevoObstáculo = function(datosComponente) {
+  Mila.Contrato({
+    Propósito: ["Describe un nuevo obstáculo a partir de los datos dados.", Mila.Tipo.ComponenteObstáculo],
+    Parámetros: [
+      [datosComponente]
+  ]
+  });
+  const nuevo = new Simu.Componentes._Obstáculo();
+  nuevo.Inicializar(datosComponente);
+  //nuevo.CargarTamañoSvgDe_('obstáculo.svg');
+  // Simu.Carga.CargarArchivoSvg_YLuego_(
+  //   'obstáculo.svg',
+  //   (dibujo) => {
+  //     nuevo.CambiarDibujoBaseA_(dibujo);
+  //   }
+  // );
+  return nuevo;
 };

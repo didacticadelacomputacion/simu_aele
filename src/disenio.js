@@ -87,6 +87,10 @@ Simu.Diseño.componentes = {
     clase:"BOMBILLA", 
     ubicación:Mila.Geometria.puntoEn__(500,0)
   },
+  'OBSTÁCULO_1':{
+    clase:"OBSTÁCULO",
+    ubicación:Mila.Geometria.puntoEn__(500,400)
+  },
   /* BUZZER_9:{
     clase:"BUZZER", pin:9,
     ubicación:Mila.Geometria.puntoEn__(600,0)

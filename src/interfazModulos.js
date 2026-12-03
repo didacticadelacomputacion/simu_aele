@@ -9,7 +9,10 @@ Simu.InterfazMódulos._tiposDeMóduloAgregables = [
   { clase: "LED", etiqueta: "Led" },
   { clase: "BUZZER", etiqueta: "Buzzer" },
   { clase: "ULTRASONIC", etiqueta: "Sensor ultrasónico" },
+  { clase: "LED_MATRIX", etiqueta: "Matriz de LEDs" },
+  { clase: "LDR", etiqueta: "LDR" },
   { clase: "BOMBILLA", etiqueta: "Bombilla" },
+  { clase: "OBSTÁCULO", etiqueta: "Obstáculo" },
  // { clase: "SERVO", etiqueta: "Servo" },
 ];
 
