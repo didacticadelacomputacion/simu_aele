@@ -56,6 +56,7 @@ Simu.Componentes._Componente.prototype.Inicializar = function(datosComponente) {
       [datosComponente]
     ]
   });
+  this._id = Mila.Base.nuevoIdPara_("SIMU_COMPONENTE");
   this.CambiarPosiciónXA_(datosComponente.defineLaClave_('ubicación')
     ? datosComponente.ubicación.x
     : 0
@@ -665,6 +666,7 @@ Simu.Componentes.nuevoServo = function(datosComponente) {
     `${prefijoNombreArchivos}_BASE.svg`,
     (dibujo) => nuevo.CambiarDibujoBaseA_(dibujo)
   );
+  nuevo._velocidadRotación = 5;
   nuevo._pata = {};
   Simu.Carga.CargarArchivoSvg_YLuego_(
     `${prefijoNombreArchivos}_${
@@ -708,7 +710,24 @@ Simu.Componentes._Servo.prototype.RotarPataA_Grados = function(ángulo) {
       [ángulo, Mila.Tipo.Numero]
     ]
   });
-  this._pata.dibujo.CambiarEstilo_A_('rotación', ángulo);
+  if (this.estáConectadoALaCorriente()) {
+    this._ánguloObjetivo = minimoEntre_Y_(maximoEntre_Y_(0,ángulo),180);
+    const esteServo = this;
+    const handler = function() {
+      let rotaciónActual = esteServo._pata.dibujo.rotación() || 0;
+      if (Math.abs(rotaciónActual - esteServo._ánguloObjetivo) < esteServo._velocidadRotación) {
+        Simu.interprete.DetenerEjecuciónPeriódica(esteServo._id);
+        esteServo._pata.dibujo.CambiarRotaciónA_(esteServo._ánguloObjetivo);
+      } else {
+        esteServo._pata.dibujo.CambiarRotaciónA_(rotaciónActual +
+          (esteServo._velocidadRotación * (
+            (esteServo._ánguloObjetivo > rotaciónActual) ? 1 : -1
+          ))
+        );
+      }
+    };
+    Simu.interprete.RegistrarEjecuciónPeriódica(esteServo._id, handler, 1);
+  }
 };
 
 Simu.Componentes._Componente.prototype.esUnServo = function() {

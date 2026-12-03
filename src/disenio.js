@@ -657,10 +657,11 @@ Simu.Diseño.PosicionarServo = function(pin, ángulo) {
   if (Simu.Diseño.modo == "PINES") {
     //
   } else if (Simu.Diseño.modo == "MODULOS") {
-    let claveModulo = `SERVO_${pin}`;
-    if (claveModulo in Simu.Diseño.componentes && 'componente' in Simu.Diseño.componentes[claveModulo]) {
-      // TODO
-      // Simu.Diseño.componentes[claveModulo].componente.CambiarRotaciónA_(angulo);
+    const componente = Simu.Diseño.componenteConectado_EnPines_('esUnServo', {[pin]: 'pin_dato'});
+    if (componente.esAlgo()) {
+      componente.RotarPataA_Grados(ángulo);
+    } else {
+      Simu.Diseño.BOOM(`No hay un servo en el pin ${pin}.`);
     }
   }
 };
