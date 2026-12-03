@@ -19,7 +19,8 @@ Mila.Tipo.Registrar({
 });
 
 Simu.Interprete.nuevo = function(api={}) {
-  return new Simu.Interprete._Interprete(api);
+  const nuevo = new Simu.Interprete._Interprete(api);
+  return nuevo;
 };
 
 Simu.Interprete._Interprete.prototype.CargarAPI = function(api) {
@@ -37,6 +38,7 @@ Simu.Interprete._Interprete.prototype.CargarCodigo = function(codigo) {
 };
 
 Simu.Interprete._Interprete.prototype.Ejecutar = function() {
+  this._ejecucionesPeriódicas = {};
   this.estado = Simu.Interprete.Estado.Ejecutando;
   setTimeout(this.DarPaso.bind(this), 1);
 };
@@ -44,12 +46,20 @@ Simu.Interprete._Interprete.prototype.Ejecutar = function() {
 Simu.Interprete._Interprete.prototype.DarPaso = function() {
   if (this.estado.esIgualA_(Simu.Interprete.Estado.Ejecutando)) {
     this.interprete.step();
+    this._ejecucionesPeriódicas.ConCadaParClaveValor((clave, valor) => {
+      valor.restantes --;
+      if (valor.restantes <= 0) {
+        valor.restantes = valor.nPasos;
+        valor.f();
+      }
+    })
     setTimeout(this.DarPaso.bind(this), 1);
   }
 };
 
 Simu.Interprete._Interprete.prototype.Detener = function() {
   this.estado = Simu.Interprete.Estado.Detenido;
+  delete this._ejecucionesPeriódicas;
 };
 
 Simu.Interprete._Interprete.prototype.Pausar = function() {
@@ -65,6 +75,16 @@ Simu.Interprete._Interprete.prototype.Continuar = function() {
 Simu.Interprete._Interprete.prototype.enEjecución = function() {
   return this.estado.esIgualA_(Simu.Interprete.Estado.Ejecutando) ||
     this.estado.esIgualA_(Simu.Interprete.Estado.Pausado);
+};
+
+Simu.Interprete._Interprete.prototype.RegistrarEjecuciónPeriódica = function(clave, f, nPasos) {
+  this._ejecucionesPeriódicas[clave] = {
+    nPasos, f, restantes:nPasos
+  };
+};
+
+Simu.Interprete._Interprete.prototype.DetenerEjecuciónPeriódica = function(clave) {
+  delete this._ejecucionesPeriódicas[clave];
 };
 
 Simu.Interprete._funcionApi = function(interprete, funcionOriginal) {
