@@ -66,8 +66,8 @@ Simu.Diseño.componentes = {
   UnoR3:{
     clase:"BOARD", modelo:"UNO_R3",
     ubicación:Mila.Geometria.puntoEn__(0,200)
-  },
- LED_8:{
+  }/*,
+  LED_8:{
     clase:"LED", color:"#ff0000",
     ubicación:Mila.Geometria.puntoEn__(0,0)
   },
@@ -98,7 +98,7 @@ Simu.Diseño.componentes = {
   SERVO_10:{
     clase:"SERVO", tipoPata:'pata4',
     ubicación:Mila.Geometria.puntoEn__(600,600)
-  }
+  }*/
 };
 
 Simu.Diseño.componentesRegistradosEnEjecuciónActual = {};
