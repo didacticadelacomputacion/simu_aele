@@ -1414,12 +1414,12 @@ Simu.Componentes.nuevoObstáculo = function(datosComponente) {
   });
   const nuevo = new Simu.Componentes._Obstáculo();
   nuevo.Inicializar(datosComponente);
-  //nuevo.CargarTamañoSvgDe_('obstáculo.svg');
-  // Simu.Carga.CargarArchivoSvg_YLuego_(
-  //   'obstáculo.svg',
-  //   (dibujo) => {
-  //     nuevo.CambiarDibujoBaseA_(dibujo);
-  //   }
-  // );
+  nuevo.CargarTamañoSvgDe_('Obstáculo.svg');
+  Simu.Carga.CargarArchivoSvg_YLuego_(
+    'Obstáculo.svg',
+    (dibujo) => {
+      nuevo.CambiarDibujoBaseA_(dibujo);
+    }
+  );
   return nuevo;
 };
