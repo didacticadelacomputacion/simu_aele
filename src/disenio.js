@@ -68,20 +68,20 @@ Simu.Diseño.componentes = {
     ubicación:Mila.Geometria.puntoEn__(0,200)
   },
  LED_8:{
-    clase:"LED", pin:8, modo: ['D','OUT'], color:"#ff0000",
+    clase:"LED", color:"#ff0000",
     ubicación:Mila.Geometria.puntoEn__(0,0)
   },
   LDR_5:{
-    clase:"LDR", pin:5, modo: ['D','IN'],
+    clase:"LDR",
     ubicación:Mila.Geometria.puntoEn__(300,0)
   },
   ULTRASONIC_3_6:{
-    clase:"ULTRASONIC", echo:3, trigger:6,
+    clase:"ULTRASONIC",
     ubicación:Mila.Geometria.puntoEn__(800,400)
   },
   'LED_MATRIX_mi matriz led':{
-    clase:"LED_MATRIX", nombre:"mi matriz led", pines: [4, 7, 'A0'],
-    ubicación:Mila.Geometria.puntoEn__(0,800)
+    clase:"LED_MATRIX",
+    ubicación:Mila.Geometria.puntoEn__(0,400)
   },
   'BOMBILLA_1':{
     clase:"BOMBILLA", 
@@ -91,14 +91,14 @@ Simu.Diseño.componentes = {
     clase:"OBSTÁCULO",
     ubicación:Mila.Geometria.puntoEn__(500,400)
   },
-  /* BUZZER_9:{
-    clase:"BUZZER", pin:9,
+  BUZZER_9:{
+    clase:"BUZZER",
     ubicación:Mila.Geometria.puntoEn__(600,0)
   },
   SERVO_10:{
-    clase:"SERVO", pin:10, tipoPata:'pata4',
-    ubicación:Mila.Geometria.puntoEn__(600,800)
-  }*/
+    clase:"SERVO", tipoPata:'pata4',
+    ubicación:Mila.Geometria.puntoEn__(600,600)
+  }
 };
 
 Simu.Diseño.componentesRegistradosEnEjecuciónActual = {};
