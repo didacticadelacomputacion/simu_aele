@@ -21,6 +21,24 @@ Simu.Diseño.Inicializar = function(modo, placa, setupPlaca) {
     Simu.Diseño.componentes = setupPlaca.componentes;
   }
   Simu.Diseño.panel = Mila.Pantalla.nuevoPanel({colorFondo: Simu.ajustes.colorFondoTrabajo});
+
+  Simu.Diseño.monitorAbierto = false;
+  Simu.Diseño.EnviarPorConexiónSerial = console.log;
+  let ejecutandoBajoAelE = (window.parent != window);
+  if (ejecutandoBajoAelE) {
+    // TODO: Por ahora hacemos que escriba directamente en el panel del monitor serial.
+      // En la versión final, esto debería escribir en un canal de comunicación entre Simu y AelE
+        // (podría ser una queue en localStorage, aunque hay que ver si es thread-safe)
+    let printSerial = window.parent.eval("AELE.UI.IDE.printSerial");
+    let abrir_monitor_serial = window.parent.eval("AELE.UI.IDE.abrir_monitor_serial");
+    Simu.Diseño.EnviarPorConexiónSerial = function(mensaje) {
+      if (!Simu.Diseño.monitorAbierto) {
+        Simu.Diseño.monitorAbierto = true;
+        abrir_monitor_serial(false);
+      }
+      printSerial(`${mensaje}\n`);
+    };
+  }
   return Simu.Diseño.panel;
 };
 
@@ -46,6 +64,7 @@ Simu.Diseño.Reiniciar = function() {
   } else {
     Simu.Diseño.ReiniciarValoresMódulos();
   }
+  Simu.Diseño.monitorAbierto = false;
   Mila.Pantalla._Redimensionar();
 };
 
@@ -514,17 +533,8 @@ Simu.Diseño.Decir = function(mensaje) {
       [mensaje, Mila.Tipo.Texto]
     ]
   });
-  if (Simu.Diseño.modo == "MODULOS") { // TODO: Pensar cómo manejar esto. Suena cómodo que este sí sea un área de texto en lugar de un svg.
-    // let claveModulo = "MONITOR";
-    // if (claveModulo in Simu.Diseño.componentes && 'areaTexto' in Simu.Diseño.componentes[claveModulo]) {
-    //   Simu.Diseño.componentes[claveModulo].areaTexto.CambiarTextoA_(
-    //     Simu.Diseño.componentes[claveModulo].areaTexto.texto() + "\n" + mensaje
-    //   );
-    //   if ('autoscroll' in Simu.Diseño.componentes[claveModulo] && Simu.Diseño.componentes[claveModulo].autoscroll.marcada()) {
-    //     const nodoHtml = Simu.Diseño.componentes[claveModulo].areaTexto._nodoHtml;
-    //     nodoHtml.scrollTo(nodoHtml.scrollLeft, nodoHtml.scrollHeight);
-    //   }
-    // }
+  if (Simu.Diseño.modo == "MODULOS") {
+    Simu.Diseño.EnviarPorConexiónSerial(mensaje);
   }
 };
 
