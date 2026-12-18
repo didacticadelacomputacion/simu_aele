@@ -28,6 +28,7 @@ Simu.InterfazMódulos._cerrarMenuAlClickear = null;
 Simu.InterfazMódulos._panelColor = null;
 Simu.InterfazMódulos._pickerColor = null;
 Simu.InterfazMódulos._iconoRotar = null;
+Simu.InterfazMódulos._iconoEliminar = null;
 Simu.InterfazMódulos._arrastreRotación = null;
 Simu.InterfazMódulos._svgCono = null;
 Simu.InterfazMódulos._formaCono = null;
@@ -213,8 +214,40 @@ Simu.InterfazMódulos.ActualizarOverlay_ = function () {
   Simu.InterfazMódulos._iconoRotar.onpointerdown =
     Simu.InterfazMódulos._onPointerDownIconoRotar_;
 
-  const datos =
+const datos =
     Simu.Diseño.componentes[Simu.InterfazMódulos._claveSeleccionada];
+
+
+  if (datos && datos.clase !== "BOARD") {
+    if (!Simu.InterfazMódulos._iconoEliminar) {
+      const iconoEliminar = document.createElement("div");
+      iconoEliminar.title = "Eliminar módulo";
+      iconoEliminar.textContent = "✕";
+      iconoEliminar.style.cssText = [
+        "position:fixed",
+        "width:22px",
+        "height:22px",
+        "line-height:22px",
+        "text-align:center",
+        "background:#e74c3c",
+        "color:#fff",
+        "border-radius:5px",
+        "cursor:pointer",
+        "user-select:none",
+        "z-index:901",
+      ].join(";");
+      iconoEliminar.addEventListener("click", (e) => {
+        e.stopPropagation();
+        Simu.InterfazMódulos._EliminarComponenteSeleccionado_();
+      });
+      document.body.appendChild(iconoEliminar);
+      Simu.InterfazMódulos._iconoEliminar = iconoEliminar;
+    }
+    Simu.InterfazMódulos._iconoEliminar.style.left = `${rect.right + MARGEN - 11}px`;
+    Simu.InterfazMódulos._iconoEliminar.style.top = `${rect.bottom + MARGEN - 11}px`;
+  } else {
+    Simu.InterfazMódulos._QuitarIconoEliminar_();
+  }
   if (datos && datos.clase === "LED") {
     Simu.InterfazMódulos._MostrarPanelColor_(datos.componente, rect, MARGEN);
   } else {
@@ -259,6 +292,40 @@ Simu.InterfazMódulos._QuitarOverlaySelección_ = function () {
     Simu.InterfazMódulos._iconoRotar.parentNode.removeChild(Simu.InterfazMódulos._iconoRotar);
   }
   Simu.InterfazMódulos._iconoRotar = null;
+   Simu.InterfazMódulos._QuitarIconoEliminar_();
+};
+
+Simu.InterfazMódulos._QuitarIconoEliminar_ = function () {
+  if (
+    Simu.InterfazMódulos._iconoEliminar &&
+    Simu.InterfazMódulos._iconoEliminar.parentNode
+  ) {
+    Simu.InterfazMódulos._iconoEliminar.parentNode.removeChild(
+      Simu.InterfazMódulos._iconoEliminar,
+    );
+  }
+  Simu.InterfazMódulos._iconoEliminar = null;
+};
+
+Simu.InterfazMódulos._EliminarComponenteSeleccionado_ = function () {
+  const clave = Simu.InterfazMódulos._claveSeleccionada;
+  const datos = Simu.Diseño.componentes[clave];
+  if (!datos) return;
+  Simu.Cables._cables
+    .filter((c) => c.pinA.componente === datos.componente || c.pinB.componente === datos.componente)
+    .forEach((c) => Simu.Cables._eliminarCable_(c));
+  const escenario = Simu.Diseño.escenario;
+  const índice = Object.keys(Simu.Diseño.componentes).indexOf(clave);
+  const dibujable = escenario._lienzo._contenido[índice];
+  if (dibujable._nodoHtml && dibujable._nodoHtml.parentNode) {
+    dibujable._nodoHtml.parentNode.removeChild(dibujable._nodoHtml);
+  }
+  escenario._lienzo._contenido.splice(índice, 1);
+  escenario._contenido.splice(índice, 1);
+  delete Simu.Diseño.componentes[clave];
+  Simu.InterfazMódulos.Deseleccionar();
+  Simu.Cables._construirMapaDePinesANodos_();
+  Simu.InterfazMódulos._ReconstruirMapaDeNodos_();
 };
 
 
@@ -643,7 +710,7 @@ Simu.InterfazMódulos._NuevaClaveParaClase_ = function (clase) {
 
 Simu.InterfazMódulos._AgregarComponente_ = function (clase) {
   const clave = Simu.InterfazMódulos._NuevaClaveParaClase_(clase);
-  const datos = { clase, ubicación: Mila.Geometria.puntoEn__(0, 0) };
+  const datos = { clase, ubicación: Mila.Geometria.puntoEn__(20, 20) };
   const componente = Simu.Componentes.nuevo(datos);
   datos.componente = componente;
   delete datos.ubicación;
@@ -672,6 +739,5 @@ Simu.InterfazMódulos._PlasmarComponenteNuevo_ = function (componente) {
   escenario._lienzo._contenido.push(dibujable);
   dibujable.PlasmarEnHtml(escenario._lienzo._nodoHtml);
 };
-
 
 
