@@ -31,22 +31,36 @@ Simu.Interprete._Interprete.prototype.CargarAPI = function(api) {
   };
 };
 
-Simu.Interprete._Interprete.prototype.CargarCodigo = function(codigo) {
-  this.codigo = codigo;
-  this.interprete = new Interpreter(codigo, this.api);
-  this.estado = Simu.Interprete.Estado.Listo;
+Simu.Interprete._Interprete.prototype.CargarCodigo = function(código) {
+  Mila.Contrato({
+    Propósito: "Cargar el código dado en este intérprete.",
+    Parámetros: [
+      [código, Mila.Tipo.Texto]
+    ]
+  });
+  this.codigo = código;
+  this.ReiniciarEstado();
 };
 
 Simu.Interprete._Interprete.prototype.Ejecutar = function() {
+  Mila.Contrato({
+    Propósito: "Iniciar la ejecución de este intérprete."
+  });
   this._ejecucionesPeriódicas = {};
-  this.estado = Simu.Interprete.Estado.Ejecutando;
-  Simu.Diseño.IniciarEjecución();
-  setTimeout(this.DarPaso.bind(this), 1);
+  this.Pausar();
+  this.Continuar();
 };
 
 Simu.Interprete._Interprete.prototype.DarPaso = function() {
+  Mila.Contrato({
+    Propósito: "Ejecutar un paso en este intérprete.",
+    Precondiciones: [
+      "Este intérprete se está ejecutando.",
+      this.estado.esIgualA_(Simu.Interprete.Estado.Ejecutando)
+    ]
+  });
+  this.interprete.step();
   if (this.estado.esIgualA_(Simu.Interprete.Estado.Ejecutando)) {
-    this.interprete.step();
     this._ejecucionesPeriódicas.ConCadaParClaveValor((clave, valor) => {
       valor.restantes --;
       if (valor.restantes <= 0) {
@@ -59,21 +73,42 @@ Simu.Interprete._Interprete.prototype.DarPaso = function() {
 };
 
 Simu.Interprete._Interprete.prototype.Detener = function() {
+  Mila.Contrato({
+    Propósito: "Detener la ejecución de este intérprete."
+  });
   this.estado = Simu.Interprete.Estado.Detenido;
   delete this._ejecucionesPeriódicas;
 };
 
+Simu.Interprete._Interprete.prototype.ReiniciarEstado = function() {
+  Mila.Contrato({
+    Propósito: "Reiniciar el estado de este intérprete (vuelve a iniciar el código desde el principio)."
+  });
+  this.interprete = new Interpreter(this.codigo, this.api);
+  this.estado = Simu.Interprete.Estado.Listo;
+};
+
 Simu.Interprete._Interprete.prototype.Pausar = function() {
+  Mila.Contrato({
+    Propósito: "Pausar la ejecución de este intérprete."
+  });
   this.estado = Simu.Interprete.Estado.Pausado;
 };
 
 Simu.Interprete._Interprete.prototype.Continuar = function() {
+  Mila.Contrato({
+    Propósito: "Continuar la ejecución de este intérprete."
+  });
   if (this.estado.esIgualA_(Simu.Interprete.Estado.Pausado)) {
-    this.Ejecutar();
+    this.estado = Simu.Interprete.Estado.Ejecutando;
+    setTimeout(this.DarPaso.bind(this), 1);
   }
 };
 
 Simu.Interprete._Interprete.prototype.enEjecución = function() {
+  Mila.Contrato({
+    Propósito: "Indicar si este intérprete está en ejecución."
+  });
   return this.estado.esIgualA_(Simu.Interprete.Estado.Ejecutando) ||
     this.estado.esIgualA_(Simu.Interprete.Estado.Pausado);
 };

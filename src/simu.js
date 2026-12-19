@@ -226,6 +226,7 @@ Simu.DetenerInterpretePor_Milisegundos = function(cantidadMilisegundos) {
 Simu.EjecutarCódigo_ = function(código) {
   console.log(código);
   Simu.interprete.CargarCodigo(código);
+  Simu.Diseño.IniciarEjecución();
   Simu.interprete.Ejecutar();
 }
 
