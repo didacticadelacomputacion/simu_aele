@@ -134,6 +134,36 @@ Simu.Lenguaje.comandosPrimitivos = {
       Simu.Diseño.Escribir(parametros.pin, parametros.valor);
     }
   },
+  "EncenderLedIncorporada":{
+    p:P([tt("Encender"),tt("led"),tt("incorporada")],function(tokens, textoOriginal) {
+      return Mila.AST.nuevoNodo({
+        tipoNodo: "EncenderLedIncorporada",
+        textoOriginal
+      });
+    }),
+    aJs:function(nodo, hijos) {
+      let código = `EncenderLedIncorporada({});`;
+      return código;
+    },
+    exec:function(parametros) {
+      Simu.Diseño.SetLedBuiltin(true);
+    }
+  },
+  "ApagarLedIncorporada":{
+    p:P([tt("Apagar"),tt("led"),tt("incorporada")],function(tokens, textoOriginal) {
+      return Mila.AST.nuevoNodo({
+        tipoNodo: "ApagarLedIncorporada",
+        textoOriginal
+      });
+    }),
+    aJs:function(nodo, hijos) {
+      let código = `ApagarLedIncorporada({});`;
+      return código;
+    },
+    exec:function(parametros) {
+      Simu.Diseño.SetLedBuiltin(false);
+    }
+  },
   "EncenderLed":{
     p:P([tt("Encender"),tt("led"),tt("en"),rec("EXPRESIÓN"),
       opt(sec([tt("con"),tt("intensidad"),rec("EXPRESIÓN"),opt(tt("%"))])),

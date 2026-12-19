@@ -42,6 +42,16 @@ Simu.Diseño.Inicializar = function(modo, placa, setupPlaca) {
   return Simu.Diseño.panel;
 };
 
+Simu.Diseño.IniciarEjecución = function() {
+  Mila.Contrato({
+    Propósito: "Actualizar el escenario para mostrar el inicio de la ejecución del código."
+  });
+  const placa = Simu.Diseño.placaEnEscenario();
+  if (placa.esAlgo() && placa.tieneLed_('On')) {
+    placa.EstablecerLed_En_('On',true);
+  }
+};
+
 Simu.Diseño.Actualizar = function() {
   Mila.Contrato({
     Propósito: "Actualizar el módulo de diseño de simu-aele."
@@ -534,7 +544,16 @@ Simu.Diseño.Decir = function(mensaje) {
     ]
   });
   if (Simu.Diseño.modo == "MODULOS") {
+    const placa = Simu.Diseño.placaEnEscenario();
+    if (placa.esAlgo() && placa.tieneLed_('Tx')) {
+      placa.EstablecerLed_En_('Tx',true);
+    }
     Simu.Diseño.EnviarPorConexiónSerial(mensaje);
+    if (placa.esAlgo() && placa.tieneLed_('Tx')) {
+      const t = 100;
+      Simu.DetenerInterpretePor_Milisegundos(t);
+      setTimeout(() => placa.EstablecerLed_En_('Tx',false), t);
+    }
   }
 };
 
@@ -558,6 +577,19 @@ Simu.Diseño.BOOM = function(mensaje) {
   } else {
     Simu.PantallaBoom(mensaje);
     Simu.Finalizar();
+  }
+};
+
+Simu.Diseño.SetLedBuiltin = function(valor) {
+  Mila.Contrato({
+    Propósito:"Actualizar el panel de diseño para reflejar que el led incorporado de la placa principal se encendió (si el valor dado es verdadero) o se apagó (si el valor dado es falso).",
+    Parámetros: [
+      [valor, Mila.Tipo.Booleano]
+    ]
+  });
+  const placa = Simu.Diseño.placaEnEscenario();
+  if (placa.esAlgo() && placa.tieneLedIncorporada()) {
+    placa[valor ? 'EncenderLedIncorporada' : 'ApagarLedIncorporada']();
   }
 };
 

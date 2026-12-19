@@ -287,10 +287,12 @@ Simu.Componentes.nuevaPlaca = function(datosComponente) {
     Simu.Carga.CargarArchivoSvg_YLuego_(
       `${prefijoNombreArchivos}_Led${id}.svg`,
       (dibujo) => {
+        dibujo.CambiarEstilo_A_('visible',false);
         nuevo._leds[id] = {dibujo};
       }
     );
   }
+  nuevo._ledIncorporada = 13;
   return nuevo;
 };
 
@@ -303,6 +305,67 @@ Simu.Componentes._Placa.prototype.dibujo = function() {
       (clave, valor, rec) => rec.cons(valor.dibujo), []
     ))
   ).cons(this._dibujoBase));
+};
+
+Simu.Componentes._Placa.prototype.Reiniciar = function() {
+  Mila.Contrato({
+    Propósito: "Devolver esta placa a su estado apagada."
+  });
+  this._leds.ConCadaClave((clave) => {
+    this.EstablecerLed_En_(clave,false);
+  });
+};
+
+Simu.Componentes._Placa.prototype.tieneLed_ = function(identificadorLed) {
+  Mila.Contrato({
+    Propósito: ["Indicar si esta placa tiene una led con el identificador dado.", Mila.Tipo.Booleano],
+    Parámetros: [
+      [identificadorLed, Mila.Tipo.Texto]
+    ]
+  });
+  return this._leds.defineLaClave_(identificadorLed);
+};
+
+Simu.Componentes._Placa.prototype.tieneLedIncorporada = function() {
+  Mila.Contrato({
+    Propósito: ["Indicar si esta placa tiene una led incorporada.", Mila.Tipo.Booleano]
+  });
+  return this.defineLaClave_('_ledIncorporada');
+};
+
+Simu.Componentes._Placa.prototype.EncenderLedIncorporada = function() {
+  Mila.Contrato({
+    Propósito: "Encender la led incorporada de esta placa.",
+    Precondiciones: [
+      "Esta placa tiene una led incorporada.", this.tieneLedIncorporada()
+    ]
+  });
+  this.EstablecerLed_En_(this._ledIncorporada, true);
+};
+
+Simu.Componentes._Placa.prototype.ApagarLedIncorporada = function() {
+  Mila.Contrato({
+    Propósito: "Apagar la led incorporada de esta placa.",
+    Precondiciones: [
+      "Esta placa tiene una led incorporada.", this.tieneLedIncorporada()
+    ]
+  });
+  this.EstablecerLed_En_(this._ledIncorporada, false);
+};
+
+Simu.Componentes._Placa.prototype.EstablecerLed_En_ = function(identificadorLed, valor) {
+  Mila.Contrato({
+    Propósito: "Establecer el estado de la led de esta placa con el identificador dado en el valor dado.",
+    Precondiciones: [
+      "Esta placa tiene una led con el identificador dado.",
+      this._leds.defineLaClave_(identificadorLed)
+    ],
+    Parámetros: [
+      [identificadorLed, Mila.Tipo.Texto],
+      [valor, Mila.Tipo.Booleano]
+    ]
+  });
+  this._leds[identificadorLed].dibujo.CambiarEstilo_A_('visible',valor);
 };
 
 Simu.Componentes._Componente.prototype.esUnaPlaca = function() {

@@ -40,6 +40,7 @@ Simu.Interprete._Interprete.prototype.CargarCodigo = function(codigo) {
 Simu.Interprete._Interprete.prototype.Ejecutar = function() {
   this._ejecucionesPeriódicas = {};
   this.estado = Simu.Interprete.Estado.Ejecutando;
+  Simu.Diseño.IniciarEjecución();
   setTimeout(this.DarPaso.bind(this), 1);
 };
 
