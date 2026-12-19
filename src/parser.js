@@ -183,6 +183,13 @@ Simu.Parser.configuración = {
           textoOriginal
         });
       }),
+      P([tt("Repetir"),tt("para"),tt("siempre"),tg("COMANDO")],function(tokens, textoOriginal) {
+        return Mila.AST.nuevoNodo({
+          tipoNodo: "RepeticiónIndefinida",
+          hijos: {cuerpo:tokens[3].contenido()},
+          textoOriginal
+        });
+      }),
       P(tid,function(tokens, textoOriginal) {
         // Un identificador como comando sólo puede ser una invocación a procedimiento.
         // TODO: ver si lleva argumentos.
@@ -333,7 +340,7 @@ Simu.Parser.dataNodoAJs = {
   },
   DefiniciónFunción: function(nodo, hijos) {
     return `${s(nodo.nivel)}function ${hijos.nombre}(${hijos.parámetros.join(", ")}) ${Simu.Parser._cuerpoAJs(
-      hijos.cuerpo.concatenadaCon_(hijos.resultado), nodo.nivel
+      hijos.cuerpo.concatenadaCon_(`return ${hijos.resultado};`), nodo.nivel
     )}`;
   },
   AlternativaCondicionalSimple: function(nodo, hijos) {
@@ -349,6 +356,9 @@ Simu.Parser.dataNodoAJs = {
     return `${s(nodo.nivel)}while (${
       nodo.clase() == "Mientras" ? "" : "!"
     }${hijos.condición}) ${Simu.Parser._cuerpoAJs(hijos.cuerpo, nodo.nivel)}`;
+  },
+  RepeticiónIndefinida: function(nodo, hijos) {
+    return `${s(nodo.nivel)}while (true) ${Simu.Parser._cuerpoAJs(hijos.cuerpo, nodo.nivel)}`;
   },
   // TODO: Este debería eliminarlo porque es una invocación a un procedimiento que no está definido
   InvocaciónProcedimiento: function(nodo, hijos) {
