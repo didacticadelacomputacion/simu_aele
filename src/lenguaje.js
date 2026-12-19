@@ -453,7 +453,7 @@ Simu.Lenguaje.expresionesPrimitivas = {
       });
     }),
     aJs:function(nodo, hijos) {
-      return `${nodo.neg ? "" : "!"}estáOscuro(${hijos.pin})`;
+      return `${nodo.neg() ? "" : "!"}estáOscuro(${hijos.pin})`;
     },
     exec:function(pin) {
       return Simu.Diseño.estáOscuro(pin);
