@@ -1206,7 +1206,7 @@ Simu.Componentes.nuevoLdr = function(datosComponente) {
   Simu.Carga.CargarArchivoSvg_YLuego_(
     'LDR_R1.svg', // TODO: que también pueda ser R0 (la ficha horizontal)
     (dibujo) => {
-      nuevo._ficha.dibujo = dibujo;
+      nuevo._ficha.dibujo = Simu.Componentes.hackazoQuitaContorno(dibujo);
     }
   );
   return nuevo;
@@ -1244,7 +1244,10 @@ Simu.Componentes._Ldr.prototype.nivelDeLuz = function() {
   if (!this.estáConectadoALaCorriente()) {
     return 0;
   }
-  const centro = this.centro();
+  const centro = this._ficha.dibujo.área().centro()
+    .trasladado_En_(this.posiciónEnX(), "x").trasladado_En_(this.posiciónEnY(), "y")
+    .rotado_GradosAlRededorDe_(this._rotación, this.centro())
+  ;
   return Object.values(Simu.Diseño.componentes)
   .filter(datos => datos.componente && datos.componente.esUnaFuenteDeLuz())
   .reduce((nivel, datos) => {
@@ -1485,4 +1488,20 @@ Simu.Componentes.nuevoObstáculo = function(datosComponente) {
     }
   );
   return nuevo;
+};
+
+Simu.Componentes.hackazoQuitaContorno = function(dibujoOriginal) {
+  Mila.Contrato({
+    Propósito: [
+      "Describe un nuevo dibujo igual al dado pero sin la primera ruta svg que define el contorno.",
+      Mila.Tipo.Dibujo
+    ],
+    Parámetros: [
+      [dibujoOriginal, Mila.Tipo.Dibujo]
+  ]
+  });
+  let nuevaRuta = dibujoOriginal._grupo[0]._grupo.sinElPrimero();
+  return Mila.Dibujo.deGrupo_(dibujoOriginal._grupo.sinElPrimero().cons(
+    Mila.Dibujo.deGrupo_(nuevaRuta, dibujoOriginal._grupo[0].estilo())
+  ), dibujoOriginal.estilo());
 };

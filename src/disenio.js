@@ -511,7 +511,7 @@ Simu.Diseño.luminosidad = function(pin, intensidad) {
     const componente = Simu.Diseño.componenteConectado_EnPines_('esUnLdr', {[pin]: 'pin_AO'});
     if (componente.esAlgo()) {
       const nivel = componente.nivelDeLuz();
-      console.log(`LDR (pin ${pin}): ${Math.round(nivel*100)}% de luz detectada`);
+      // console.log(`LDR (pin ${pin}): ${Math.round(nivel*100)}% de luz detectada`);
       if (intensidad == "PORCENTAJE") {
         return Math.round(nivel*100);
       }
