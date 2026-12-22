@@ -354,7 +354,7 @@ Simu.Parser.dataNodoAJs = {
   },
   RepeticiónCondicional: function(nodo, hijos) {
     return `${s(nodo.nivel)}while (${
-      nodo.clase() == "Mientras" ? "" : "!"
+      nodo.clase() == "mientras" ? "" : "!"
     }${hijos.condición}) ${Simu.Parser._cuerpoAJs(hijos.cuerpo, nodo.nivel)}`;
   },
   RepeticiónIndefinida: function(nodo, hijos) {
